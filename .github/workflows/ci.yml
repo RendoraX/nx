@@ -6,7 +6,68 @@ on:
   pull_request:
 
 jobs:
-  build:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shop_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shop_test
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci_access_secret_0123456789abcdef0123456789
+      JWT_REFRESH_SECRET: ci_refresh_secret_0123456789abcdef012345678
+      RAZORPAY_KEY_ID: rzp_test_ci
+      RAZORPAY_KEY_SECRET: ci_rzp_secret
+      RAZORPAY_WEBHOOK_SECRET: ci_webhook_secret
+      CORS_ORIGINS: http://localhost:3000,http://localhost:3001
+      EMAIL_TRANSPORT: log
+      NODEMAILER_USER: unused
+      NODEMAILER_PASS: unused
+      CLOUDINARY_NAME: unused
+      CLOUDINARY_API: unused
+      CLOUDINARY_SECRET: unused
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Apply migrations
+        working-directory: packages/database
+        run: pnpm exec prisma migrate deploy --schema=./prisma/schema.prisma
+      - name: Typecheck API
+        working-directory: apps/api
+        run: pnpm run typecheck
+      - name: Unit tests
+        working-directory: apps/api
+        run: pnpm test
+      - name: Integration & security tests (real Postgres + Redis)
+        working-directory: apps/api
+        run: pnpm run test:integration
+      - name: Build API
+        working-directory: apps/api
+        run: pnpm exec tsup
+      - name: Dependency audit (high and critical)
+        run: pnpm audit --audit-level=high --prod
+        continue-on-error: true
+
+  frontends:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,5 +79,6 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @repo/api exec tsx tests/unit/orders.service.test.ts
-      - run: pnpm exec tsc -p apps/web/tsconfig.json --noEmit && pnpm exec tsc -p apps/admin/tsconfig.json --noEmit && pnpm exec tsc -p apps/delivery/tsconfig.json --noEmit
+      - run: pnpm exec tsc -p apps/web/tsconfig.json --noEmit
+      - run: pnpm exec tsc -p apps/admin/tsconfig.json --noEmit
+      - run: pnpm exec tsc -p apps/delivery/tsconfig.json --noEmit

@@ -1,5 +1,5 @@
 // apps/web/app/products/[slug]/page.tsx
-"use client";
+"use client"
 
 import React, { use, useState, useEffect, useRef } from "react";
 import Image from "next/image";

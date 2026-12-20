@@ -1,150 +1,31 @@
-import sender from "../config/service";
+import { sendMail } from "../config/service";
+import { button, esc, layout, note, paragraph, textVersion } from "./layout";
 
-export const resetPasswordEmail = async (
-  URL: string,
-  name: string,
-  email: string
-) => {
-  try {
-    console.log(
-      "Sending password reset email to:",
-      email
-    );
-
-    const result =
-      await sender.transactionalEmails.sendTransacEmail({
-        sender: {
-          name: "Shri Vishwanath Ayurved",
-          email: "shrivishwanathayurved708@gmail.com",
-        },
-
-        to: [
-          {
-            email,
-          },
-        ],
-
-        subject: "Password Reset - Action Required",
-
-        htmlContent: `
-          <!DOCTYPE html>
-          <html>
-          <body style="
-            margin:0;
-            padding:0;
-            background:#0D110F;
-            font-family:Arial,sans-serif;
-          ">
-
-            <div style="
-              padding:50px 20px;
-            ">
-
-              <table
-                width="100%"
-                cellpadding="0"
-                cellspacing="0"
-                style="
-                  max-width:600px;
-                  margin:auto;
-                  background:#FCFAF7;
-                  padding:40px;
-                  border-radius:12px;
-                "
-              >
-
-                <tr>
-                  <td>
-
-                    <h1 style="
-                      color:#1F5E3B;
-                    ">
-                      Shri Vishwanath Ayurved
-                    </h1>
-
-                    <h2>
-                      Reset Your Password
-                    </h2>
-
-                    <p style="
-                      color:#555;
-                      line-height:1.6;
-                    ">
-                      Hello ${name},
-                    </p>
-
-                    <p style="
-                      color:#555;
-                      line-height:1.6;
-                    ">
-                      We received a request to reset your password.
-                      Click the button below to create a new password.
-                    </p>
-
-                    <div style="
-                      text-align:center;
-                      margin:35px 0;
-                    ">
-
-                      <a
-                        href="${URL}"
-                        style="
-                          display:inline-block;
-                          background:#1F5E3B;
-                          color:#ffffff;
-                          padding:15px 30px;
-                          text-decoration:none;
-                          font-weight:bold;
-                        "
-                      >
-                        Reset Password
-                      </a>
-
-                    </div>
-
-                    <p style="
-                      color:#777;
-                    ">
-                      This link will expire in 30 minutes.
-                    </p>
-
-                    <p style="
-                      color:#777;
-                      word-break:break-all;
-                    ">
-                      If the button does not work, use this link:
-                      <br />
-                      ${URL}
-                    </p>
-
-                  </td>
-                </tr>
-
-              </table>
-
-            </div>
-
-          </body>
-          </html>
-        `,
-      });
-
-    console.log(
-      "Password reset email sent:",
-      result
-    );
-
-    return result;
-
-  } catch (error: any) {
-    console.error(
-      "RESET PASSWORD EMAIL ERROR:",
-      error
-    );
-
-    throw new Error(
-      error?.message ||
-      "Failed to send reset password email"
-    );
-  }
+/** Sends the password-reset link. Throws if the email could not be sent. */
+export const resetPasswordEmail = async (url: string, name: string, email: string) => {
+  const html = layout({
+    preheader: "Use this link to choose a new password. It expires in 30 minutes.",
+    title: "Reset your password",
+    body: [
+      paragraph(`Hi ${esc(name || "there")},`),
+      paragraph("We received a request to reset the password for your account. Click the button below to choose a new one:"),
+      button("Choose a new password", url),
+      paragraph("This link works <strong>once</strong> and expires in <strong>30 minutes</strong>. Resetting your password signs you out on all devices."),
+      note(`Button not working? Copy this link into your browser:<br><a href="${esc(url)}" style="color:#1F5E3B;word-break:break-all;">${esc(url)}</a>`),
+      note("Didn't ask for this? Ignore this email — your password stays the same."),
+    ].join(""),
+  });
+  return sendMail({
+    to: email,
+    subject: "Reset your password",
+    html,
+    text: textVersion([
+      `Hi ${name || "there"},`,
+      "",
+      "Open this link to choose a new password (works once, expires in 30 minutes):",
+      url,
+      "",
+      "Didn't ask for this? Ignore this email — your password stays the same.",
+    ]),
+  });
 };

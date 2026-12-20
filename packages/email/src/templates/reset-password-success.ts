@@ -1,121 +1,30 @@
-import sender from "../config/service";
+import { sendMail } from "../config/service";
+import { button, esc, layout, note, paragraph, siteUrl, textVersion } from "./layout";
 
-export const resetPasswordSuccessEmail = async (
-  name: string,
-  email: string
-) => {
-  try {
-    console.log(
-      "Sending password success email to:",
-      email
-    );
-
-    const result =
-      await sender.transactionalEmails.sendTransacEmail({
-        sender: {
-          name: "Shri Vishwanath Ayurved",
-          email: "shrivishwanathayurved708@gmail.com",
-        },
-
-        to: [
-          {
-            email,
-          },
-        ],
-
-        subject: "Password Changed Successfully",
-
-        htmlContent: `
-          <!DOCTYPE html>
-          <html>
-          <body style="
-            margin:0;
-            padding:0;
-            background:#061412;
-            font-family:Arial,sans-serif;
-          ">
-
-            <div style="
-              padding:50px 20px;
-            ">
-
-              <table
-                width="100%"
-                cellpadding="0"
-                cellspacing="0"
-                style="
-                  max-width:600px;
-                  margin:auto;
-                  background:#081614;
-                  color:#ffffff;
-                  padding:40px;
-                  border-radius:16px;
-                "
-              >
-
-                <tr>
-                  <td>
-
-                    <h1 style="
-                      color:#25d88a;
-                    ">
-                      Shri Vishwanath Ayurved
-                    </h1>
-
-                    <h2>
-                      Password Changed Successfully
-                    </h2>
-
-                    <p style="
-                      color:#b3c0bc;
-                      line-height:1.6;
-                    ">
-                      Hello ${name},
-                    </p>
-
-                    <p style="
-                      color:#b3c0bc;
-                      line-height:1.6;
-                    ">
-                      Your account password has been changed successfully.
-                    </p>
-
-                    <p style="
-                      color:#b3c0bc;
-                      line-height:1.6;
-                    ">
-                      If you did not make this change,
-                      please contact support immediately.
-                    </p>
-
-                  </td>
-                </tr>
-
-              </table>
-
-            </div>
-
-          </body>
-          </html>
-        `,
-      });
-
-    console.log(
-      "Password success email sent:",
-      result
-    );
-
-    return result;
-
-  } catch (error: any) {
-    console.error(
-      "PASSWORD SUCCESS EMAIL ERROR:",
-      error
-    );
-
-    throw new Error(
-      error?.message ||
-      "Failed to send password success email"
-    );
-  }
+/** Confirms a password change. Throws if the email could not be sent. */
+export const resetPasswordSuccessEmail = async (name: string, email: string) => {
+  const when = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
+  const html = layout({
+    preheader: "Your password was changed.",
+    title: "Your password was changed",
+    body: [
+      paragraph(`Hi ${esc(name || "there")},`),
+      paragraph(`The password for your account was changed on <strong>${esc(when)} IST</strong>. For your security you have been signed out on all devices.`),
+      button("Sign in", `${siteUrl()}/login`),
+      note("<strong>Wasn't you?</strong> Reset your password right away from the sign-in page and reply to this email so we can help secure your account."),
+    ].join(""),
+  });
+  return sendMail({
+    to: email,
+    subject: "Your password was changed",
+    html,
+    text: textVersion([
+      `Hi ${name || "there"},`,
+      "",
+      `Your password was changed on ${when} IST. You have been signed out on all devices.`,
+      `Sign in: ${siteUrl()}/login`,
+      "",
+      "Wasn't you? Reset your password right away and reply to this email.",
+    ]),
+  });
 };

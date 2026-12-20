@@ -1,4 +1,4 @@
-"use client";
+"use client"
 
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { inr, inrShort, ORDER_STATUS_LABEL } from "@/lib/format";

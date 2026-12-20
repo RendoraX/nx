@@ -31,6 +31,9 @@ export type DeliveryAssignmentMinAggregateOutputType = {
   assignedAt: Date | null
   pickedAt: Date | null
   deliveredAt: Date | null
+  acceptedAt: Date | null
+  arrivedAt: Date | null
+  autoAssigned: boolean | null
 }
 
 export type DeliveryAssignmentMaxAggregateOutputType = {
@@ -40,6 +43,9 @@ export type DeliveryAssignmentMaxAggregateOutputType = {
   assignedAt: Date | null
   pickedAt: Date | null
   deliveredAt: Date | null
+  acceptedAt: Date | null
+  arrivedAt: Date | null
+  autoAssigned: boolean | null
 }
 
 export type DeliveryAssignmentCountAggregateOutputType = {
@@ -49,6 +55,9 @@ export type DeliveryAssignmentCountAggregateOutputType = {
   assignedAt: number
   pickedAt: number
   deliveredAt: number
+  acceptedAt: number
+  arrivedAt: number
+  autoAssigned: number
   _all: number
 }
 
@@ -60,6 +69,9 @@ export type DeliveryAssignmentMinAggregateInputType = {
   assignedAt?: true
   pickedAt?: true
   deliveredAt?: true
+  acceptedAt?: true
+  arrivedAt?: true
+  autoAssigned?: true
 }
 
 export type DeliveryAssignmentMaxAggregateInputType = {
@@ -69,6 +81,9 @@ export type DeliveryAssignmentMaxAggregateInputType = {
   assignedAt?: true
   pickedAt?: true
   deliveredAt?: true
+  acceptedAt?: true
+  arrivedAt?: true
+  autoAssigned?: true
 }
 
 export type DeliveryAssignmentCountAggregateInputType = {
@@ -78,6 +93,8 @@ export type DeliveryAssignmentCountAggregateInputType = {
   assignedAt?: true
   pickedAt?: true
   deliveredAt?: true
+  acceptedAt?: true
+  autoAssigned?: true
   _all?: true
 }
 
@@ -160,6 +177,9 @@ export type DeliveryAssignmentGroupByOutputType = {
   assignedAt: Date
   pickedAt: Date | null
   deliveredAt: Date | null
+  acceptedAt: Date | null
+  arrivedAt: Date | null
+  autoAssigned: boolean
   _count: DeliveryAssignmentCountAggregateOutputType | null
   _min: DeliveryAssignmentMinAggregateOutputType | null
   _max: DeliveryAssignmentMaxAggregateOutputType | null
@@ -190,6 +210,9 @@ export type DeliveryAssignmentWhereInput = {
   assignedAt?: Prisma.DateTimeFilter<"DeliveryAssignment"> | Date | string
   pickedAt?: Prisma.DateTimeNullableFilter<"DeliveryAssignment"> | Date | string | null
   deliveredAt?: Prisma.DateTimeNullableFilter<"DeliveryAssignment"> | Date | string | null
+  acceptedAt?: Prisma.DateTimeNullableFilter<"DeliveryAssignment"> | Date | string | null
+  arrivedAt?: Prisma.DateTimeNullableFilter<"DeliveryAssignment"> | Date | string | null
+  autoAssigned?: Prisma.BoolFilter<"DeliveryAssignment"> | boolean
   deliveryBoy?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   order?: Prisma.XOR<Prisma.OrderScalarRelationFilter, Prisma.OrderWhereInput>
 }
@@ -201,6 +224,9 @@ export type DeliveryAssignmentOrderByWithRelationInput = {
   assignedAt?: Prisma.SortOrder
   pickedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   deliveredAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  acceptedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  arrivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  autoAssigned?: Prisma.SortOrder
   deliveryBoy?: Prisma.UserOrderByWithRelationInput
   order?: Prisma.OrderOrderByWithRelationInput
 }
@@ -215,6 +241,9 @@ export type DeliveryAssignmentWhereUniqueInput = Prisma.AtLeast<{
   assignedAt?: Prisma.DateTimeFilter<"DeliveryAssignment"> | Date | string
   pickedAt?: Prisma.DateTimeNullableFilter<"DeliveryAssignment"> | Date | string | null
   deliveredAt?: Prisma.DateTimeNullableFilter<"DeliveryAssignment"> | Date | string | null
+  acceptedAt?: Prisma.DateTimeNullableFilter<"DeliveryAssignment"> | Date | string | null
+  arrivedAt?: Prisma.DateTimeNullableFilter<"DeliveryAssignment"> | Date | string | null
+  autoAssigned?: Prisma.BoolFilter<"DeliveryAssignment"> | boolean
   deliveryBoy?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   order?: Prisma.XOR<Prisma.OrderScalarRelationFilter, Prisma.OrderWhereInput>
 }, "id" | "orderId">
@@ -226,6 +255,9 @@ export type DeliveryAssignmentOrderByWithAggregationInput = {
   assignedAt?: Prisma.SortOrder
   pickedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   deliveredAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  acceptedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  arrivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  autoAssigned?: Prisma.SortOrder
   _count?: Prisma.DeliveryAssignmentCountOrderByAggregateInput
   _max?: Prisma.DeliveryAssignmentMaxOrderByAggregateInput
   _min?: Prisma.DeliveryAssignmentMinOrderByAggregateInput
@@ -241,6 +273,8 @@ export type DeliveryAssignmentScalarWhereWithAggregatesInput = {
   assignedAt?: Prisma.DateTimeWithAggregatesFilter<"DeliveryAssignment"> | Date | string
   pickedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"DeliveryAssignment"> | Date | string | null
   deliveredAt?: Prisma.DateTimeNullableWithAggregatesFilter<"DeliveryAssignment"> | Date | string | null
+  acceptedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"DeliveryAssignment"> | Date | string | null
+  autoAssigned?: Prisma.BoolWithAggregatesFilter<"DeliveryAssignment"> | boolean
 }
 
 export type DeliveryAssignmentCreateInput = {
@@ -248,6 +282,9 @@ export type DeliveryAssignmentCreateInput = {
   assignedAt?: Date | string
   pickedAt?: Date | string | null
   deliveredAt?: Date | string | null
+  acceptedAt?: Date | string | null
+  arrivedAt?: Date | string | null
+  autoAssigned?: boolean
   deliveryBoy: Prisma.UserCreateNestedOneWithoutDeliveriesInput
   order: Prisma.OrderCreateNestedOneWithoutDeliveryInput
 }
@@ -259,6 +296,9 @@ export type DeliveryAssignmentUncheckedCreateInput = {
   assignedAt?: Date | string
   pickedAt?: Date | string | null
   deliveredAt?: Date | string | null
+  acceptedAt?: Date | string | null
+  arrivedAt?: Date | string | null
+  autoAssigned?: boolean
 }
 
 export type DeliveryAssignmentUpdateInput = {
@@ -266,6 +306,9 @@ export type DeliveryAssignmentUpdateInput = {
   assignedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   pickedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  acceptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  arrivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  autoAssigned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   deliveryBoy?: Prisma.UserUpdateOneRequiredWithoutDeliveriesNestedInput
   order?: Prisma.OrderUpdateOneRequiredWithoutDeliveryNestedInput
 }
@@ -277,6 +320,9 @@ export type DeliveryAssignmentUncheckedUpdateInput = {
   assignedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   pickedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  acceptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  arrivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  autoAssigned?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
 export type DeliveryAssignmentCreateManyInput = {
@@ -286,6 +332,9 @@ export type DeliveryAssignmentCreateManyInput = {
   assignedAt?: Date | string
   pickedAt?: Date | string | null
   deliveredAt?: Date | string | null
+  acceptedAt?: Date | string | null
+  arrivedAt?: Date | string | null
+  autoAssigned?: boolean
 }
 
 export type DeliveryAssignmentUpdateManyMutationInput = {
@@ -293,6 +342,9 @@ export type DeliveryAssignmentUpdateManyMutationInput = {
   assignedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   pickedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  acceptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  arrivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  autoAssigned?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
 export type DeliveryAssignmentUncheckedUpdateManyInput = {
@@ -302,6 +354,9 @@ export type DeliveryAssignmentUncheckedUpdateManyInput = {
   assignedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   pickedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  acceptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  arrivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  autoAssigned?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
 export type DeliveryAssignmentListRelationFilter = {
@@ -326,6 +381,9 @@ export type DeliveryAssignmentCountOrderByAggregateInput = {
   assignedAt?: Prisma.SortOrder
   pickedAt?: Prisma.SortOrder
   deliveredAt?: Prisma.SortOrder
+  acceptedAt?: Prisma.SortOrder
+  arrivedAt?: Prisma.SortOrder
+  autoAssigned?: Prisma.SortOrder
 }
 
 export type DeliveryAssignmentMaxOrderByAggregateInput = {
@@ -335,6 +393,9 @@ export type DeliveryAssignmentMaxOrderByAggregateInput = {
   assignedAt?: Prisma.SortOrder
   pickedAt?: Prisma.SortOrder
   deliveredAt?: Prisma.SortOrder
+  acceptedAt?: Prisma.SortOrder
+  arrivedAt?: Prisma.SortOrder
+  autoAssigned?: Prisma.SortOrder
 }
 
 export type DeliveryAssignmentMinOrderByAggregateInput = {
@@ -344,6 +405,9 @@ export type DeliveryAssignmentMinOrderByAggregateInput = {
   assignedAt?: Prisma.SortOrder
   pickedAt?: Prisma.SortOrder
   deliveredAt?: Prisma.SortOrder
+  acceptedAt?: Prisma.SortOrder
+  arrivedAt?: Prisma.SortOrder
+  autoAssigned?: Prisma.SortOrder
 }
 
 export type DeliveryAssignmentCreateNestedManyWithoutDeliveryBoyInput = {
@@ -425,6 +489,9 @@ export type DeliveryAssignmentCreateWithoutDeliveryBoyInput = {
   assignedAt?: Date | string
   pickedAt?: Date | string | null
   deliveredAt?: Date | string | null
+  acceptedAt?: Date | string | null
+  arrivedAt?: Date | string | null
+  autoAssigned?: boolean
   order: Prisma.OrderCreateNestedOneWithoutDeliveryInput
 }
 
@@ -434,6 +501,9 @@ export type DeliveryAssignmentUncheckedCreateWithoutDeliveryBoyInput = {
   assignedAt?: Date | string
   pickedAt?: Date | string | null
   deliveredAt?: Date | string | null
+  acceptedAt?: Date | string | null
+  arrivedAt?: Date | string | null
+  autoAssigned?: boolean
 }
 
 export type DeliveryAssignmentCreateOrConnectWithoutDeliveryBoyInput = {
@@ -472,6 +542,9 @@ export type DeliveryAssignmentScalarWhereInput = {
   assignedAt?: Prisma.DateTimeFilter<"DeliveryAssignment"> | Date | string
   pickedAt?: Prisma.DateTimeNullableFilter<"DeliveryAssignment"> | Date | string | null
   deliveredAt?: Prisma.DateTimeNullableFilter<"DeliveryAssignment"> | Date | string | null
+  acceptedAt?: Prisma.DateTimeNullableFilter<"DeliveryAssignment"> | Date | string | null
+  arrivedAt?: Prisma.DateTimeNullableFilter<"DeliveryAssignment"> | Date | string | null
+  autoAssigned?: Prisma.BoolFilter<"DeliveryAssignment"> | boolean
 }
 
 export type DeliveryAssignmentCreateWithoutOrderInput = {
@@ -479,6 +552,9 @@ export type DeliveryAssignmentCreateWithoutOrderInput = {
   assignedAt?: Date | string
   pickedAt?: Date | string | null
   deliveredAt?: Date | string | null
+  acceptedAt?: Date | string | null
+  arrivedAt?: Date | string | null
+  autoAssigned?: boolean
   deliveryBoy: Prisma.UserCreateNestedOneWithoutDeliveriesInput
 }
 
@@ -488,6 +564,9 @@ export type DeliveryAssignmentUncheckedCreateWithoutOrderInput = {
   assignedAt?: Date | string
   pickedAt?: Date | string | null
   deliveredAt?: Date | string | null
+  acceptedAt?: Date | string | null
+  arrivedAt?: Date | string | null
+  autoAssigned?: boolean
 }
 
 export type DeliveryAssignmentCreateOrConnectWithoutOrderInput = {
@@ -511,6 +590,9 @@ export type DeliveryAssignmentUpdateWithoutOrderInput = {
   assignedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   pickedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  acceptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  arrivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  autoAssigned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   deliveryBoy?: Prisma.UserUpdateOneRequiredWithoutDeliveriesNestedInput
 }
 
@@ -520,6 +602,9 @@ export type DeliveryAssignmentUncheckedUpdateWithoutOrderInput = {
   assignedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   pickedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  acceptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  arrivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  autoAssigned?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
 export type DeliveryAssignmentCreateManyDeliveryBoyInput = {
@@ -528,6 +613,9 @@ export type DeliveryAssignmentCreateManyDeliveryBoyInput = {
   assignedAt?: Date | string
   pickedAt?: Date | string | null
   deliveredAt?: Date | string | null
+  acceptedAt?: Date | string | null
+  arrivedAt?: Date | string | null
+  autoAssigned?: boolean
 }
 
 export type DeliveryAssignmentUpdateWithoutDeliveryBoyInput = {
@@ -535,6 +623,9 @@ export type DeliveryAssignmentUpdateWithoutDeliveryBoyInput = {
   assignedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   pickedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  acceptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  arrivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  autoAssigned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   order?: Prisma.OrderUpdateOneRequiredWithoutDeliveryNestedInput
 }
 
@@ -544,6 +635,9 @@ export type DeliveryAssignmentUncheckedUpdateWithoutDeliveryBoyInput = {
   assignedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   pickedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  acceptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  arrivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  autoAssigned?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
 export type DeliveryAssignmentUncheckedUpdateManyWithoutDeliveryBoyInput = {
@@ -552,6 +646,9 @@ export type DeliveryAssignmentUncheckedUpdateManyWithoutDeliveryBoyInput = {
   assignedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   pickedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  acceptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  arrivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  autoAssigned?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
 
@@ -563,6 +660,9 @@ export type DeliveryAssignmentSelect<ExtArgs extends runtime.Types.Extensions.In
   assignedAt?: boolean
   pickedAt?: boolean
   deliveredAt?: boolean
+  acceptedAt?: boolean
+  arrivedAt?: boolean
+  autoAssigned?: boolean
   deliveryBoy?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   order?: boolean | Prisma.OrderDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["deliveryAssignment"]>
@@ -574,6 +674,9 @@ export type DeliveryAssignmentSelectCreateManyAndReturn<ExtArgs extends runtime.
   assignedAt?: boolean
   pickedAt?: boolean
   deliveredAt?: boolean
+  acceptedAt?: boolean
+  arrivedAt?: boolean
+  autoAssigned?: boolean
   deliveryBoy?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   order?: boolean | Prisma.OrderDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["deliveryAssignment"]>
@@ -585,6 +688,9 @@ export type DeliveryAssignmentSelectUpdateManyAndReturn<ExtArgs extends runtime.
   assignedAt?: boolean
   pickedAt?: boolean
   deliveredAt?: boolean
+  acceptedAt?: boolean
+  arrivedAt?: boolean
+  autoAssigned?: boolean
   deliveryBoy?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   order?: boolean | Prisma.OrderDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["deliveryAssignment"]>
@@ -596,9 +702,12 @@ export type DeliveryAssignmentSelectScalar = {
   assignedAt?: boolean
   pickedAt?: boolean
   deliveredAt?: boolean
+  acceptedAt?: boolean
+  arrivedAt?: boolean
+  autoAssigned?: boolean
 }
 
-export type DeliveryAssignmentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "orderId" | "deliveryBoyId" | "assignedAt" | "pickedAt" | "deliveredAt", ExtArgs["result"]["deliveryAssignment"]>
+export type DeliveryAssignmentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "orderId" | "deliveryBoyId" | "assignedAt" | "pickedAt" | "deliveredAt" | "acceptedAt" | "arrivedAt" | "autoAssigned", ExtArgs["result"]["deliveryAssignment"]>
 export type DeliveryAssignmentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   deliveryBoy?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   order?: boolean | Prisma.OrderDefaultArgs<ExtArgs>
@@ -625,6 +734,18 @@ export type $DeliveryAssignmentPayload<ExtArgs extends runtime.Types.Extensions.
     assignedAt: Date
     pickedAt: Date | null
     deliveredAt: Date | null
+    /**
+     * When the delivery partner acknowledged the assignment
+     */
+    acceptedAt: Date | null
+    /**
+     * When the delivery partner reached the customer location
+     */
+    arrivedAt: Date | null
+    /**
+     * true when the system picked the partner (workload-based), false when an admin did
+     */
+    autoAssigned: boolean
   }, ExtArgs["result"]["deliveryAssignment"]>
   composites: {}
 }
@@ -1056,6 +1177,9 @@ export interface DeliveryAssignmentFieldRefs {
   readonly assignedAt: Prisma.FieldRef<"DeliveryAssignment", 'DateTime'>
   readonly pickedAt: Prisma.FieldRef<"DeliveryAssignment", 'DateTime'>
   readonly deliveredAt: Prisma.FieldRef<"DeliveryAssignment", 'DateTime'>
+  readonly acceptedAt: Prisma.FieldRef<"DeliveryAssignment", 'DateTime'>
+  readonly arrivedAt: Prisma.FieldRef<"DeliveryAssignment", 'DateTime'>
+  readonly autoAssigned: Prisma.FieldRef<"DeliveryAssignment", 'Boolean'>
 }
     
 

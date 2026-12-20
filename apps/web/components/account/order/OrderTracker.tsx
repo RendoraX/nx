@@ -1,4 +1,4 @@
-"use client";
+"use client"
 
 import { Check, Truck, X } from "lucide-react";
 

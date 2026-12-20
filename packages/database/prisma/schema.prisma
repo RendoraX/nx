@@ -29,6 +29,14 @@ model User {
   reviews              Review[]
   sessions             Session[]
   wishlist             Wishlist?
+  /// false = account disabled by an admin (cannot log in; delivery partners get no new orders)
+  isActive             Boolean              @default(true)
+  /// Delivery partners only: currently on duty and accepting new deliveries
+  isAvailable          Boolean              @default(false)
+  couponRedemptions    CouponRedemption[]
+  deviceTokens         DeviceToken[]
+
+  @@index([role])
 }
 
 model Session {
@@ -77,6 +85,7 @@ model Category {
   parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id])
   children  Category[] @relation("CategoryTree")
   products  Product[]
+  coupons   CouponCategory[]
 }
 
 model Product {
@@ -99,6 +108,7 @@ model Product {
   reviews       Review[]
   templateItems TemplateItem[]
   wishlistItems WishlistItem[]
+  coupons       CouponProduct[]
 }
 
 model ProductImage {
@@ -231,6 +241,15 @@ model Order {
   kitName        String?
   kitSlug        String?
   kitBasePrice   Decimal?             @db.Decimal(10, 2)
+  /// Discount applied at checkout (already subtracted from totalAmount)
+  discountAmount Decimal              @default(0) @db.Decimal(10, 2)
+  /// Snapshot of the coupon code used, kept even if the coupon is later deleted
+  couponCode     String?
+  couponRedemption CouponRedemption?
+  deliveryOtp      DeliveryOtp?
+
+  @@index([userId])
+  @@index([status, createdAt])
 }
 
 model DeliveryAssignment {
@@ -240,20 +259,85 @@ model DeliveryAssignment {
   assignedAt    DateTime  @default(now())
   pickedAt      DateTime?
   deliveredAt   DateTime?
+  /// When the delivery partner acknowledged the assignment
+  acceptedAt    DateTime?
+  /// Set when the partner taps "I've Reached the Location"
+  arrivedAt     DateTime?
+  /// true when the system picked the partner (workload-based), false when an admin did
+  autoAssigned  Boolean   @default(false)
   deliveryBoy   User      @relation("DeliveryBoyOrders", fields: [deliveryBoyId], references: [id])
   order         Order     @relation(fields: [orderId], references: [id])
+
+  @@index([deliveryBoyId])
+}
+
+enum CouponScope {
+  ALL
+  PRODUCTS
+  CATEGORIES
 }
 
 model Coupon {
-  id          String   @id @default(cuid())
-  code        String   @unique
-  percentage  Int?
-  fixedAmount Decimal? @db.Decimal(10, 2)
-  startsAt    DateTime
-  expiresAt   DateTime
-  usageLimit  Int?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                String             @id @default(cuid())
+  /// Stored upper-case; customers can type it in any case
+  code              String             @unique
+  name              String             @default("")
+  description       String?
+  /// Exactly one of percentage / fixedAmount is set
+  percentage        Int?
+  fixedAmount       Decimal?           @db.Decimal(10, 2)
+  minOrderAmount    Decimal?           @db.Decimal(10, 2)
+  maxDiscountAmount Decimal?           @db.Decimal(10, 2)
+  startsAt          DateTime
+  expiresAt         DateTime
+  /// Total redemptions allowed (null = unlimited)
+  usageLimit        Int?
+  /// Redemptions allowed per customer (null = unlimited)
+  perCustomerLimit  Int?
+  /// Live counter of redemptions on non-cancelled orders
+  usedCount         Int                @default(0)
+  isActive          Boolean            @default(true)
+  scope             CouponScope        @default(ALL)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  products          CouponProduct[]
+  categories        CouponCategory[]
+  redemptions       CouponRedemption[]
+}
+
+model CouponProduct {
+  couponId  String
+  productId String
+  coupon    Coupon  @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([couponId, productId])
+  @@index([productId])
+}
+
+model CouponCategory {
+  couponId   String
+  categoryId String
+  coupon     Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([couponId, categoryId])
+  @@index([categoryId])
+}
+
+/// One row per order that used a coupon. Deleted when the order is cancelled (usage returned).
+model CouponRedemption {
+  id             String   @id @default(cuid())
+  couponId       String
+  userId         String
+  orderId        String   @unique
+  discountAmount Decimal  @db.Decimal(10, 2)
+  createdAt      DateTime @default(now())
+  coupon         Coupon   @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([couponId, userId])
 }
 
 model Notification {
@@ -317,8 +401,10 @@ enum OrderStatus {
   PENDING
   CONFIRMED
   PACKED
+  READY_FOR_DISPATCH
   SHIPPED
   OUT_FOR_DELIVERY
+  ARRIVED
   DELIVERED
   CANCELLED
 }
@@ -376,4 +462,44 @@ model WishlistItem {
   variant  ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
   @@unique([wishlistId, productId, variantId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// DELIVERY OTP VERIFICATION
+// ─────────────────────────────────────────────────────────────
+
+/// One active OTP per order. Invalidated (deletedAt set) when a new one is issued or delivery completes.
+model DeliveryOtp {
+  id            String    @id @default(cuid())
+  orderId       String    @unique
+  /// bcrypt hash of the 6-digit OTP – never store the plain value
+  otpHash       String
+  expiresAt     DateTime
+  /// How many wrong attempts have been made against this OTP
+  attempts      Int       @default(0)
+  /// Soft-delete: set when invalidated (new OTP issued, delivery completed, max attempts)
+  invalidatedAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// FCM DEVICE TOKENS
+// ─────────────────────────────────────────────────────────────
+
+/// FCM registration token per user-device pair. Multiple rows per user (multi-device).
+model DeviceToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  platform  String   @default("android") // "android" | "ios" | "web"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

@@ -26,7 +26,7 @@ const envSchema = z.object({
   CLOUDINARY_API: z.string(),
   CLOUDINARY_SECRET: z.string(),
 
-  BREVO_API_KEY : z.string().nonoptional("Email ecosys key needed !!!")
+  BREVO_API_KEY: z.string().optional(), // no longer used: email goes through Nodemailer (SMTP)
 });
 
 export const env = envSchema.parse(process.env);

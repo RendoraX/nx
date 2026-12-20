@@ -17,6 +17,15 @@ export const OrderType = {
 export type OrderType = (typeof OrderType)[keyof typeof OrderType]
 
 
+export const CouponScope = {
+  ALL: 'ALL',
+  PRODUCTS: 'PRODUCTS',
+  CATEGORIES: 'CATEGORIES'
+} as const
+
+export type CouponScope = (typeof CouponScope)[keyof typeof CouponScope]
+
+
 export const UserRole = {
   USER: 'USER',
   ADMIN: 'ADMIN',
@@ -49,8 +58,10 @@ export const OrderStatus = {
   PENDING: 'PENDING',
   CONFIRMED: 'CONFIRMED',
   PACKED: 'PACKED',
+  READY_FOR_DISPATCH: 'READY_FOR_DISPATCH',
   SHIPPED: 'SHIPPED',
   OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
+  ARRIVED: 'ARRIVED',
   DELIVERED: 'DELIVERED',
   CANCELLED: 'CANCELLED'
 } as const

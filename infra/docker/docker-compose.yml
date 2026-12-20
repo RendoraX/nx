@@ -1,37 +1,132 @@
-version: "3.9"
+# Production-style stack: nginx (TLS + load balancing) -> 2x API -> Postgres + Redis, plus worker.
+#
+#   cp infra/.env.example infra/.env   # fill in real values
+#   docker compose -f infra/docker/docker-compose.yml --env-file infra/.env up -d --build
+#   docker compose -f infra/docker/docker-compose.yml --env-file infra/.env run --rm migrate
+#
+# Scale API instances:  ... up -d --scale api=4
+# Postgres and Redis are NOT published on host ports; only nginx is.
+
+x-api-env: &api-env
+  NODE_ENV: production
+  PORT: "4000"
+  DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+  DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
+  REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+  JWT_SECRET: ${JWT_SECRET}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+  CORS_ORIGINS: ${CORS_ORIGINS}
+  WEB_APP_URL: ${WEB_APP_URL}
+  COOKIE_SAMESITE: ${COOKIE_SAMESITE:-none}
+  COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+  TRUST_PROXY_HOPS: "1"
+  RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID}
+  RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET}
+  RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET}
+  NODEMAILER_USER: ${NODEMAILER_USER}
+  NODEMAILER_PASS: ${NODEMAILER_PASS}
+  SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+  SMTP_PORT: ${SMTP_PORT:-465}
+  EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Shri Vishwanath Ayurved}
+  EMAIL_FROM: ${EMAIL_FROM}
+  EMAIL_TRANSPORT: ${EMAIL_TRANSPORT:-smtp}
+  CLOUDINARY_NAME: ${CLOUDINARY_NAME}
+  CLOUDINARY_API: ${CLOUDINARY_API}
+  CLOUDINARY_SECRET: ${CLOUDINARY_SECRET}
+  NODEMAILER_USER: ${NODEMAILER_USER:-unused}
+  NODEMAILER_PASS: ${NODEMAILER_PASS:-unused}
+  RESERVATION_TTL_MINUTES: ${RESERVATION_TTL_MINUTES:-30}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+
 services:
+  nginx:
+    image: nginx:1.27-alpine
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${TLS_CERT_DIR:-./certs}:/etc/nginx/certs:ro
+    restart: unless-stopped
+
   api:
     build:
       context: ../..
       dockerfile: infra/docker/api.Dockerfile
-    ports:
-      - "4000:4000"
-    environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/postgres
-      REDIS_URL: redis://redis:6379
+    image: shop-api:latest
+    environment: *api-env
+    deploy:
+      replicas: 2
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+    stop_grace_period: 40s
     depends_on:
-      - db
-      - redis
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
   worker:
-    build:
-      context: ../..
-      dockerfile: infra/docker/api.Dockerfile
-    command: ["pnpm", "tsx", "apps/api/src/jobs/index.ts"]
-    environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/postgres
-      REDIS_URL: redis://redis:6379
+    image: shop-api:latest
+    command: ["node", "dist/worker.js"]
+    environment: *api-env
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+    healthcheck:
+      disable: true
     depends_on:
-      - db
-      - redis
-  db:
-    image: postgres:16
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  # One-off: apply database migrations before (re)starting the API.
+  migrate:
+    image: node:22-alpine
+    working_dir: /app/packages/database
+    command: ["sh", "-c", "npx --yes prisma@7.8.0 migrate deploy --schema=./prisma/schema.prisma"]
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: postgres
-    ports:
-      - "5432:5432"
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    volumes:
+      - ../../packages/database:/app/packages/database:ro
+    depends_on:
+      db: { condition: service_healthy }
+    profiles: ["tools"]
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { memory: 1G }
+    restart: unless-stopped
+
   redis:
-    image: redis:7
-    ports:
-      - "6379:6379"
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:

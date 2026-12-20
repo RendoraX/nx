@@ -98,6 +98,21 @@ export type DeliveryAssignment = Prisma.DeliveryAssignmentModel
  */
 export type Coupon = Prisma.CouponModel
 /**
+ * Model CouponProduct
+ * 
+ */
+export type CouponProduct = Prisma.CouponProductModel
+/**
+ * Model CouponCategory
+ * 
+ */
+export type CouponCategory = Prisma.CouponCategoryModel
+/**
+ * Model CouponRedemption
+ * One row per order that used a coupon. Deleted when the order is cancelled (usage returned).
+ */
+export type CouponRedemption = Prisma.CouponRedemptionModel
+/**
  * Model Notification
  * 
  */

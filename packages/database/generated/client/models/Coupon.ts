@@ -29,23 +29,39 @@ export type AggregateCoupon = {
 export type CouponAvgAggregateOutputType = {
   percentage: number | null
   fixedAmount: runtime.Decimal | null
+  minOrderAmount: runtime.Decimal | null
+  maxDiscountAmount: runtime.Decimal | null
   usageLimit: number | null
+  perCustomerLimit: number | null
+  usedCount: number | null
 }
 
 export type CouponSumAggregateOutputType = {
   percentage: number | null
   fixedAmount: runtime.Decimal | null
+  minOrderAmount: runtime.Decimal | null
+  maxDiscountAmount: runtime.Decimal | null
   usageLimit: number | null
+  perCustomerLimit: number | null
+  usedCount: number | null
 }
 
 export type CouponMinAggregateOutputType = {
   id: string | null
   code: string | null
+  name: string | null
+  description: string | null
   percentage: number | null
   fixedAmount: runtime.Decimal | null
+  minOrderAmount: runtime.Decimal | null
+  maxDiscountAmount: runtime.Decimal | null
   startsAt: Date | null
   expiresAt: Date | null
   usageLimit: number | null
+  perCustomerLimit: number | null
+  usedCount: number | null
+  isActive: boolean | null
+  scope: $Enums.CouponScope | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -53,11 +69,19 @@ export type CouponMinAggregateOutputType = {
 export type CouponMaxAggregateOutputType = {
   id: string | null
   code: string | null
+  name: string | null
+  description: string | null
   percentage: number | null
   fixedAmount: runtime.Decimal | null
+  minOrderAmount: runtime.Decimal | null
+  maxDiscountAmount: runtime.Decimal | null
   startsAt: Date | null
   expiresAt: Date | null
   usageLimit: number | null
+  perCustomerLimit: number | null
+  usedCount: number | null
+  isActive: boolean | null
+  scope: $Enums.CouponScope | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -65,11 +89,19 @@ export type CouponMaxAggregateOutputType = {
 export type CouponCountAggregateOutputType = {
   id: number
   code: number
+  name: number
+  description: number
   percentage: number
   fixedAmount: number
+  minOrderAmount: number
+  maxDiscountAmount: number
   startsAt: number
   expiresAt: number
   usageLimit: number
+  perCustomerLimit: number
+  usedCount: number
+  isActive: number
+  scope: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -79,23 +111,39 @@ export type CouponCountAggregateOutputType = {
 export type CouponAvgAggregateInputType = {
   percentage?: true
   fixedAmount?: true
+  minOrderAmount?: true
+  maxDiscountAmount?: true
   usageLimit?: true
+  perCustomerLimit?: true
+  usedCount?: true
 }
 
 export type CouponSumAggregateInputType = {
   percentage?: true
   fixedAmount?: true
+  minOrderAmount?: true
+  maxDiscountAmount?: true
   usageLimit?: true
+  perCustomerLimit?: true
+  usedCount?: true
 }
 
 export type CouponMinAggregateInputType = {
   id?: true
   code?: true
+  name?: true
+  description?: true
   percentage?: true
   fixedAmount?: true
+  minOrderAmount?: true
+  maxDiscountAmount?: true
   startsAt?: true
   expiresAt?: true
   usageLimit?: true
+  perCustomerLimit?: true
+  usedCount?: true
+  isActive?: true
+  scope?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -103,11 +151,19 @@ export type CouponMinAggregateInputType = {
 export type CouponMaxAggregateInputType = {
   id?: true
   code?: true
+  name?: true
+  description?: true
   percentage?: true
   fixedAmount?: true
+  minOrderAmount?: true
+  maxDiscountAmount?: true
   startsAt?: true
   expiresAt?: true
   usageLimit?: true
+  perCustomerLimit?: true
+  usedCount?: true
+  isActive?: true
+  scope?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -115,11 +171,19 @@ export type CouponMaxAggregateInputType = {
 export type CouponCountAggregateInputType = {
   id?: true
   code?: true
+  name?: true
+  description?: true
   percentage?: true
   fixedAmount?: true
+  minOrderAmount?: true
+  maxDiscountAmount?: true
   startsAt?: true
   expiresAt?: true
   usageLimit?: true
+  perCustomerLimit?: true
+  usedCount?: true
+  isActive?: true
+  scope?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -214,11 +278,19 @@ export type CouponGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalA
 export type CouponGroupByOutputType = {
   id: string
   code: string
+  name: string
+  description: string | null
   percentage: number | null
   fixedAmount: runtime.Decimal | null
+  minOrderAmount: runtime.Decimal | null
+  maxDiscountAmount: runtime.Decimal | null
   startsAt: Date
   expiresAt: Date
   usageLimit: number | null
+  perCustomerLimit: number | null
+  usedCount: number
+  isActive: boolean
+  scope: $Enums.CouponScope
   createdAt: Date
   updatedAt: Date
   _count: CouponCountAggregateOutputType | null
@@ -249,25 +321,47 @@ export type CouponWhereInput = {
   NOT?: Prisma.CouponWhereInput | Prisma.CouponWhereInput[]
   id?: Prisma.StringFilter<"Coupon"> | string
   code?: Prisma.StringFilter<"Coupon"> | string
+  name?: Prisma.StringFilter<"Coupon"> | string
+  description?: Prisma.StringNullableFilter<"Coupon"> | string | null
   percentage?: Prisma.IntNullableFilter<"Coupon"> | number | null
   fixedAmount?: Prisma.DecimalNullableFilter<"Coupon"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: Prisma.DecimalNullableFilter<"Coupon"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: Prisma.DecimalNullableFilter<"Coupon"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.DateTimeFilter<"Coupon"> | Date | string
   expiresAt?: Prisma.DateTimeFilter<"Coupon"> | Date | string
   usageLimit?: Prisma.IntNullableFilter<"Coupon"> | number | null
+  perCustomerLimit?: Prisma.IntNullableFilter<"Coupon"> | number | null
+  usedCount?: Prisma.IntFilter<"Coupon"> | number
+  isActive?: Prisma.BoolFilter<"Coupon"> | boolean
+  scope?: Prisma.EnumCouponScopeFilter<"Coupon"> | $Enums.CouponScope
   createdAt?: Prisma.DateTimeFilter<"Coupon"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Coupon"> | Date | string
+  products?: Prisma.CouponProductListRelationFilter
+  categories?: Prisma.CouponCategoryListRelationFilter
+  redemptions?: Prisma.CouponRedemptionListRelationFilter
 }
 
 export type CouponOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   code?: Prisma.SortOrder
+  name?: Prisma.SortOrder
+  description?: Prisma.SortOrderInput | Prisma.SortOrder
   percentage?: Prisma.SortOrderInput | Prisma.SortOrder
   fixedAmount?: Prisma.SortOrderInput | Prisma.SortOrder
+  minOrderAmount?: Prisma.SortOrderInput | Prisma.SortOrder
+  maxDiscountAmount?: Prisma.SortOrderInput | Prisma.SortOrder
   startsAt?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   usageLimit?: Prisma.SortOrderInput | Prisma.SortOrder
+  perCustomerLimit?: Prisma.SortOrderInput | Prisma.SortOrder
+  usedCount?: Prisma.SortOrder
+  isActive?: Prisma.SortOrder
+  scope?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  products?: Prisma.CouponProductOrderByRelationAggregateInput
+  categories?: Prisma.CouponCategoryOrderByRelationAggregateInput
+  redemptions?: Prisma.CouponRedemptionOrderByRelationAggregateInput
 }
 
 export type CouponWhereUniqueInput = Prisma.AtLeast<{
@@ -276,23 +370,42 @@ export type CouponWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.CouponWhereInput | Prisma.CouponWhereInput[]
   OR?: Prisma.CouponWhereInput[]
   NOT?: Prisma.CouponWhereInput | Prisma.CouponWhereInput[]
+  name?: Prisma.StringFilter<"Coupon"> | string
+  description?: Prisma.StringNullableFilter<"Coupon"> | string | null
   percentage?: Prisma.IntNullableFilter<"Coupon"> | number | null
   fixedAmount?: Prisma.DecimalNullableFilter<"Coupon"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: Prisma.DecimalNullableFilter<"Coupon"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: Prisma.DecimalNullableFilter<"Coupon"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.DateTimeFilter<"Coupon"> | Date | string
   expiresAt?: Prisma.DateTimeFilter<"Coupon"> | Date | string
   usageLimit?: Prisma.IntNullableFilter<"Coupon"> | number | null
+  perCustomerLimit?: Prisma.IntNullableFilter<"Coupon"> | number | null
+  usedCount?: Prisma.IntFilter<"Coupon"> | number
+  isActive?: Prisma.BoolFilter<"Coupon"> | boolean
+  scope?: Prisma.EnumCouponScopeFilter<"Coupon"> | $Enums.CouponScope
   createdAt?: Prisma.DateTimeFilter<"Coupon"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Coupon"> | Date | string
+  products?: Prisma.CouponProductListRelationFilter
+  categories?: Prisma.CouponCategoryListRelationFilter
+  redemptions?: Prisma.CouponRedemptionListRelationFilter
 }, "id" | "code">
 
 export type CouponOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   code?: Prisma.SortOrder
+  name?: Prisma.SortOrder
+  description?: Prisma.SortOrderInput | Prisma.SortOrder
   percentage?: Prisma.SortOrderInput | Prisma.SortOrder
   fixedAmount?: Prisma.SortOrderInput | Prisma.SortOrder
+  minOrderAmount?: Prisma.SortOrderInput | Prisma.SortOrder
+  maxDiscountAmount?: Prisma.SortOrderInput | Prisma.SortOrder
   startsAt?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   usageLimit?: Prisma.SortOrderInput | Prisma.SortOrder
+  perCustomerLimit?: Prisma.SortOrderInput | Prisma.SortOrder
+  usedCount?: Prisma.SortOrder
+  isActive?: Prisma.SortOrder
+  scope?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.CouponCountOrderByAggregateInput
@@ -308,11 +421,19 @@ export type CouponScalarWhereWithAggregatesInput = {
   NOT?: Prisma.CouponScalarWhereWithAggregatesInput | Prisma.CouponScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"Coupon"> | string
   code?: Prisma.StringWithAggregatesFilter<"Coupon"> | string
+  name?: Prisma.StringWithAggregatesFilter<"Coupon"> | string
+  description?: Prisma.StringNullableWithAggregatesFilter<"Coupon"> | string | null
   percentage?: Prisma.IntNullableWithAggregatesFilter<"Coupon"> | number | null
   fixedAmount?: Prisma.DecimalNullableWithAggregatesFilter<"Coupon"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: Prisma.DecimalNullableWithAggregatesFilter<"Coupon"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: Prisma.DecimalNullableWithAggregatesFilter<"Coupon"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.DateTimeWithAggregatesFilter<"Coupon"> | Date | string
   expiresAt?: Prisma.DateTimeWithAggregatesFilter<"Coupon"> | Date | string
   usageLimit?: Prisma.IntNullableWithAggregatesFilter<"Coupon"> | number | null
+  perCustomerLimit?: Prisma.IntNullableWithAggregatesFilter<"Coupon"> | number | null
+  usedCount?: Prisma.IntWithAggregatesFilter<"Coupon"> | number
+  isActive?: Prisma.BoolWithAggregatesFilter<"Coupon"> | boolean
+  scope?: Prisma.EnumCouponScopeWithAggregatesFilter<"Coupon"> | $Enums.CouponScope
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Coupon"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Coupon"> | Date | string
 }
@@ -320,59 +441,111 @@ export type CouponScalarWhereWithAggregatesInput = {
 export type CouponCreateInput = {
   id?: string
   code: string
+  name?: string
+  description?: string | null
   percentage?: number | null
   fixedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt: Date | string
   expiresAt: Date | string
   usageLimit?: number | null
+  perCustomerLimit?: number | null
+  usedCount?: number
+  isActive?: boolean
+  scope?: $Enums.CouponScope
   createdAt?: Date | string
   updatedAt?: Date | string
+  products?: Prisma.CouponProductCreateNestedManyWithoutCouponInput
+  categories?: Prisma.CouponCategoryCreateNestedManyWithoutCouponInput
+  redemptions?: Prisma.CouponRedemptionCreateNestedManyWithoutCouponInput
 }
 
 export type CouponUncheckedCreateInput = {
   id?: string
   code: string
+  name?: string
+  description?: string | null
   percentage?: number | null
   fixedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt: Date | string
   expiresAt: Date | string
   usageLimit?: number | null
+  perCustomerLimit?: number | null
+  usedCount?: number
+  isActive?: boolean
+  scope?: $Enums.CouponScope
   createdAt?: Date | string
   updatedAt?: Date | string
+  products?: Prisma.CouponProductUncheckedCreateNestedManyWithoutCouponInput
+  categories?: Prisma.CouponCategoryUncheckedCreateNestedManyWithoutCouponInput
+  redemptions?: Prisma.CouponRedemptionUncheckedCreateNestedManyWithoutCouponInput
 }
 
 export type CouponUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   percentage?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fixedAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usageLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  perCustomerLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  usedCount?: Prisma.IntFieldUpdateOperationsInput | number
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.EnumCouponScopeFieldUpdateOperationsInput | $Enums.CouponScope
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  products?: Prisma.CouponProductUpdateManyWithoutCouponNestedInput
+  categories?: Prisma.CouponCategoryUpdateManyWithoutCouponNestedInput
+  redemptions?: Prisma.CouponRedemptionUpdateManyWithoutCouponNestedInput
 }
 
 export type CouponUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   percentage?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fixedAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usageLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  perCustomerLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  usedCount?: Prisma.IntFieldUpdateOperationsInput | number
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.EnumCouponScopeFieldUpdateOperationsInput | $Enums.CouponScope
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  products?: Prisma.CouponProductUncheckedUpdateManyWithoutCouponNestedInput
+  categories?: Prisma.CouponCategoryUncheckedUpdateManyWithoutCouponNestedInput
+  redemptions?: Prisma.CouponRedemptionUncheckedUpdateManyWithoutCouponNestedInput
 }
 
 export type CouponCreateManyInput = {
   id?: string
   code: string
+  name?: string
+  description?: string | null
   percentage?: number | null
   fixedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt: Date | string
   expiresAt: Date | string
   usageLimit?: number | null
+  perCustomerLimit?: number | null
+  usedCount?: number
+  isActive?: boolean
+  scope?: $Enums.CouponScope
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -380,11 +553,19 @@ export type CouponCreateManyInput = {
 export type CouponUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   percentage?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fixedAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usageLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  perCustomerLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  usedCount?: Prisma.IntFieldUpdateOperationsInput | number
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.EnumCouponScopeFieldUpdateOperationsInput | $Enums.CouponScope
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -392,11 +573,19 @@ export type CouponUpdateManyMutationInput = {
 export type CouponUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   percentage?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fixedAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usageLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  perCustomerLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  usedCount?: Prisma.IntFieldUpdateOperationsInput | number
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.EnumCouponScopeFieldUpdateOperationsInput | $Enums.CouponScope
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -404,11 +593,19 @@ export type CouponUncheckedUpdateManyInput = {
 export type CouponCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   code?: Prisma.SortOrder
+  name?: Prisma.SortOrder
+  description?: Prisma.SortOrder
   percentage?: Prisma.SortOrder
   fixedAmount?: Prisma.SortOrder
+  minOrderAmount?: Prisma.SortOrder
+  maxDiscountAmount?: Prisma.SortOrder
   startsAt?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   usageLimit?: Prisma.SortOrder
+  perCustomerLimit?: Prisma.SortOrder
+  usedCount?: Prisma.SortOrder
+  isActive?: Prisma.SortOrder
+  scope?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -416,17 +613,29 @@ export type CouponCountOrderByAggregateInput = {
 export type CouponAvgOrderByAggregateInput = {
   percentage?: Prisma.SortOrder
   fixedAmount?: Prisma.SortOrder
+  minOrderAmount?: Prisma.SortOrder
+  maxDiscountAmount?: Prisma.SortOrder
   usageLimit?: Prisma.SortOrder
+  perCustomerLimit?: Prisma.SortOrder
+  usedCount?: Prisma.SortOrder
 }
 
 export type CouponMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   code?: Prisma.SortOrder
+  name?: Prisma.SortOrder
+  description?: Prisma.SortOrder
   percentage?: Prisma.SortOrder
   fixedAmount?: Prisma.SortOrder
+  minOrderAmount?: Prisma.SortOrder
+  maxDiscountAmount?: Prisma.SortOrder
   startsAt?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   usageLimit?: Prisma.SortOrder
+  perCustomerLimit?: Prisma.SortOrder
+  usedCount?: Prisma.SortOrder
+  isActive?: Prisma.SortOrder
+  scope?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -434,11 +643,19 @@ export type CouponMaxOrderByAggregateInput = {
 export type CouponMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   code?: Prisma.SortOrder
+  name?: Prisma.SortOrder
+  description?: Prisma.SortOrder
   percentage?: Prisma.SortOrder
   fixedAmount?: Prisma.SortOrder
+  minOrderAmount?: Prisma.SortOrder
+  maxDiscountAmount?: Prisma.SortOrder
   startsAt?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   usageLimit?: Prisma.SortOrder
+  perCustomerLimit?: Prisma.SortOrder
+  usedCount?: Prisma.SortOrder
+  isActive?: Prisma.SortOrder
+  scope?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -446,7 +663,16 @@ export type CouponMinOrderByAggregateInput = {
 export type CouponSumOrderByAggregateInput = {
   percentage?: Prisma.SortOrder
   fixedAmount?: Prisma.SortOrder
+  minOrderAmount?: Prisma.SortOrder
+  maxDiscountAmount?: Prisma.SortOrder
   usageLimit?: Prisma.SortOrder
+  perCustomerLimit?: Prisma.SortOrder
+  usedCount?: Prisma.SortOrder
+}
+
+export type CouponScalarRelationFilter = {
+  is?: Prisma.CouponWhereInput
+  isNot?: Prisma.CouponWhereInput
 }
 
 export type NullableIntFieldUpdateOperationsInput = {
@@ -457,28 +683,453 @@ export type NullableIntFieldUpdateOperationsInput = {
   divide?: number
 }
 
+export type EnumCouponScopeFieldUpdateOperationsInput = {
+  set?: $Enums.CouponScope
+}
+
+export type CouponCreateNestedOneWithoutProductsInput = {
+  create?: Prisma.XOR<Prisma.CouponCreateWithoutProductsInput, Prisma.CouponUncheckedCreateWithoutProductsInput>
+  connectOrCreate?: Prisma.CouponCreateOrConnectWithoutProductsInput
+  connect?: Prisma.CouponWhereUniqueInput
+}
+
+export type CouponUpdateOneRequiredWithoutProductsNestedInput = {
+  create?: Prisma.XOR<Prisma.CouponCreateWithoutProductsInput, Prisma.CouponUncheckedCreateWithoutProductsInput>
+  connectOrCreate?: Prisma.CouponCreateOrConnectWithoutProductsInput
+  upsert?: Prisma.CouponUpsertWithoutProductsInput
+  connect?: Prisma.CouponWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.CouponUpdateToOneWithWhereWithoutProductsInput, Prisma.CouponUpdateWithoutProductsInput>, Prisma.CouponUncheckedUpdateWithoutProductsInput>
+}
+
+export type CouponCreateNestedOneWithoutCategoriesInput = {
+  create?: Prisma.XOR<Prisma.CouponCreateWithoutCategoriesInput, Prisma.CouponUncheckedCreateWithoutCategoriesInput>
+  connectOrCreate?: Prisma.CouponCreateOrConnectWithoutCategoriesInput
+  connect?: Prisma.CouponWhereUniqueInput
+}
+
+export type CouponUpdateOneRequiredWithoutCategoriesNestedInput = {
+  create?: Prisma.XOR<Prisma.CouponCreateWithoutCategoriesInput, Prisma.CouponUncheckedCreateWithoutCategoriesInput>
+  connectOrCreate?: Prisma.CouponCreateOrConnectWithoutCategoriesInput
+  upsert?: Prisma.CouponUpsertWithoutCategoriesInput
+  connect?: Prisma.CouponWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.CouponUpdateToOneWithWhereWithoutCategoriesInput, Prisma.CouponUpdateWithoutCategoriesInput>, Prisma.CouponUncheckedUpdateWithoutCategoriesInput>
+}
+
+export type CouponCreateNestedOneWithoutRedemptionsInput = {
+  create?: Prisma.XOR<Prisma.CouponCreateWithoutRedemptionsInput, Prisma.CouponUncheckedCreateWithoutRedemptionsInput>
+  connectOrCreate?: Prisma.CouponCreateOrConnectWithoutRedemptionsInput
+  connect?: Prisma.CouponWhereUniqueInput
+}
+
+export type CouponUpdateOneRequiredWithoutRedemptionsNestedInput = {
+  create?: Prisma.XOR<Prisma.CouponCreateWithoutRedemptionsInput, Prisma.CouponUncheckedCreateWithoutRedemptionsInput>
+  connectOrCreate?: Prisma.CouponCreateOrConnectWithoutRedemptionsInput
+  upsert?: Prisma.CouponUpsertWithoutRedemptionsInput
+  connect?: Prisma.CouponWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.CouponUpdateToOneWithWhereWithoutRedemptionsInput, Prisma.CouponUpdateWithoutRedemptionsInput>, Prisma.CouponUncheckedUpdateWithoutRedemptionsInput>
+}
+
+export type CouponCreateWithoutProductsInput = {
+  id?: string
+  code: string
+  name?: string
+  description?: string | null
+  percentage?: number | null
+  fixedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt: Date | string
+  expiresAt: Date | string
+  usageLimit?: number | null
+  perCustomerLimit?: number | null
+  usedCount?: number
+  isActive?: boolean
+  scope?: $Enums.CouponScope
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  categories?: Prisma.CouponCategoryCreateNestedManyWithoutCouponInput
+  redemptions?: Prisma.CouponRedemptionCreateNestedManyWithoutCouponInput
+}
+
+export type CouponUncheckedCreateWithoutProductsInput = {
+  id?: string
+  code: string
+  name?: string
+  description?: string | null
+  percentage?: number | null
+  fixedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt: Date | string
+  expiresAt: Date | string
+  usageLimit?: number | null
+  perCustomerLimit?: number | null
+  usedCount?: number
+  isActive?: boolean
+  scope?: $Enums.CouponScope
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  categories?: Prisma.CouponCategoryUncheckedCreateNestedManyWithoutCouponInput
+  redemptions?: Prisma.CouponRedemptionUncheckedCreateNestedManyWithoutCouponInput
+}
+
+export type CouponCreateOrConnectWithoutProductsInput = {
+  where: Prisma.CouponWhereUniqueInput
+  create: Prisma.XOR<Prisma.CouponCreateWithoutProductsInput, Prisma.CouponUncheckedCreateWithoutProductsInput>
+}
+
+export type CouponUpsertWithoutProductsInput = {
+  update: Prisma.XOR<Prisma.CouponUpdateWithoutProductsInput, Prisma.CouponUncheckedUpdateWithoutProductsInput>
+  create: Prisma.XOR<Prisma.CouponCreateWithoutProductsInput, Prisma.CouponUncheckedCreateWithoutProductsInput>
+  where?: Prisma.CouponWhereInput
+}
+
+export type CouponUpdateToOneWithWhereWithoutProductsInput = {
+  where?: Prisma.CouponWhereInput
+  data: Prisma.XOR<Prisma.CouponUpdateWithoutProductsInput, Prisma.CouponUncheckedUpdateWithoutProductsInput>
+}
+
+export type CouponUpdateWithoutProductsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  percentage?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  fixedAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  usageLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  perCustomerLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  usedCount?: Prisma.IntFieldUpdateOperationsInput | number
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.EnumCouponScopeFieldUpdateOperationsInput | $Enums.CouponScope
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  categories?: Prisma.CouponCategoryUpdateManyWithoutCouponNestedInput
+  redemptions?: Prisma.CouponRedemptionUpdateManyWithoutCouponNestedInput
+}
+
+export type CouponUncheckedUpdateWithoutProductsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  percentage?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  fixedAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  usageLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  perCustomerLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  usedCount?: Prisma.IntFieldUpdateOperationsInput | number
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.EnumCouponScopeFieldUpdateOperationsInput | $Enums.CouponScope
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  categories?: Prisma.CouponCategoryUncheckedUpdateManyWithoutCouponNestedInput
+  redemptions?: Prisma.CouponRedemptionUncheckedUpdateManyWithoutCouponNestedInput
+}
+
+export type CouponCreateWithoutCategoriesInput = {
+  id?: string
+  code: string
+  name?: string
+  description?: string | null
+  percentage?: number | null
+  fixedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt: Date | string
+  expiresAt: Date | string
+  usageLimit?: number | null
+  perCustomerLimit?: number | null
+  usedCount?: number
+  isActive?: boolean
+  scope?: $Enums.CouponScope
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  products?: Prisma.CouponProductCreateNestedManyWithoutCouponInput
+  redemptions?: Prisma.CouponRedemptionCreateNestedManyWithoutCouponInput
+}
+
+export type CouponUncheckedCreateWithoutCategoriesInput = {
+  id?: string
+  code: string
+  name?: string
+  description?: string | null
+  percentage?: number | null
+  fixedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt: Date | string
+  expiresAt: Date | string
+  usageLimit?: number | null
+  perCustomerLimit?: number | null
+  usedCount?: number
+  isActive?: boolean
+  scope?: $Enums.CouponScope
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  products?: Prisma.CouponProductUncheckedCreateNestedManyWithoutCouponInput
+  redemptions?: Prisma.CouponRedemptionUncheckedCreateNestedManyWithoutCouponInput
+}
+
+export type CouponCreateOrConnectWithoutCategoriesInput = {
+  where: Prisma.CouponWhereUniqueInput
+  create: Prisma.XOR<Prisma.CouponCreateWithoutCategoriesInput, Prisma.CouponUncheckedCreateWithoutCategoriesInput>
+}
+
+export type CouponUpsertWithoutCategoriesInput = {
+  update: Prisma.XOR<Prisma.CouponUpdateWithoutCategoriesInput, Prisma.CouponUncheckedUpdateWithoutCategoriesInput>
+  create: Prisma.XOR<Prisma.CouponCreateWithoutCategoriesInput, Prisma.CouponUncheckedCreateWithoutCategoriesInput>
+  where?: Prisma.CouponWhereInput
+}
+
+export type CouponUpdateToOneWithWhereWithoutCategoriesInput = {
+  where?: Prisma.CouponWhereInput
+  data: Prisma.XOR<Prisma.CouponUpdateWithoutCategoriesInput, Prisma.CouponUncheckedUpdateWithoutCategoriesInput>
+}
+
+export type CouponUpdateWithoutCategoriesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  percentage?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  fixedAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  usageLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  perCustomerLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  usedCount?: Prisma.IntFieldUpdateOperationsInput | number
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.EnumCouponScopeFieldUpdateOperationsInput | $Enums.CouponScope
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  products?: Prisma.CouponProductUpdateManyWithoutCouponNestedInput
+  redemptions?: Prisma.CouponRedemptionUpdateManyWithoutCouponNestedInput
+}
+
+export type CouponUncheckedUpdateWithoutCategoriesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  percentage?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  fixedAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  usageLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  perCustomerLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  usedCount?: Prisma.IntFieldUpdateOperationsInput | number
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.EnumCouponScopeFieldUpdateOperationsInput | $Enums.CouponScope
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  products?: Prisma.CouponProductUncheckedUpdateManyWithoutCouponNestedInput
+  redemptions?: Prisma.CouponRedemptionUncheckedUpdateManyWithoutCouponNestedInput
+}
+
+export type CouponCreateWithoutRedemptionsInput = {
+  id?: string
+  code: string
+  name?: string
+  description?: string | null
+  percentage?: number | null
+  fixedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt: Date | string
+  expiresAt: Date | string
+  usageLimit?: number | null
+  perCustomerLimit?: number | null
+  usedCount?: number
+  isActive?: boolean
+  scope?: $Enums.CouponScope
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  products?: Prisma.CouponProductCreateNestedManyWithoutCouponInput
+  categories?: Prisma.CouponCategoryCreateNestedManyWithoutCouponInput
+}
+
+export type CouponUncheckedCreateWithoutRedemptionsInput = {
+  id?: string
+  code: string
+  name?: string
+  description?: string | null
+  percentage?: number | null
+  fixedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt: Date | string
+  expiresAt: Date | string
+  usageLimit?: number | null
+  perCustomerLimit?: number | null
+  usedCount?: number
+  isActive?: boolean
+  scope?: $Enums.CouponScope
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  products?: Prisma.CouponProductUncheckedCreateNestedManyWithoutCouponInput
+  categories?: Prisma.CouponCategoryUncheckedCreateNestedManyWithoutCouponInput
+}
+
+export type CouponCreateOrConnectWithoutRedemptionsInput = {
+  where: Prisma.CouponWhereUniqueInput
+  create: Prisma.XOR<Prisma.CouponCreateWithoutRedemptionsInput, Prisma.CouponUncheckedCreateWithoutRedemptionsInput>
+}
+
+export type CouponUpsertWithoutRedemptionsInput = {
+  update: Prisma.XOR<Prisma.CouponUpdateWithoutRedemptionsInput, Prisma.CouponUncheckedUpdateWithoutRedemptionsInput>
+  create: Prisma.XOR<Prisma.CouponCreateWithoutRedemptionsInput, Prisma.CouponUncheckedCreateWithoutRedemptionsInput>
+  where?: Prisma.CouponWhereInput
+}
+
+export type CouponUpdateToOneWithWhereWithoutRedemptionsInput = {
+  where?: Prisma.CouponWhereInput
+  data: Prisma.XOR<Prisma.CouponUpdateWithoutRedemptionsInput, Prisma.CouponUncheckedUpdateWithoutRedemptionsInput>
+}
+
+export type CouponUpdateWithoutRedemptionsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  percentage?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  fixedAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  usageLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  perCustomerLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  usedCount?: Prisma.IntFieldUpdateOperationsInput | number
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.EnumCouponScopeFieldUpdateOperationsInput | $Enums.CouponScope
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  products?: Prisma.CouponProductUpdateManyWithoutCouponNestedInput
+  categories?: Prisma.CouponCategoryUpdateManyWithoutCouponNestedInput
+}
+
+export type CouponUncheckedUpdateWithoutRedemptionsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  percentage?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  fixedAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minOrderAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxDiscountAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  usageLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  perCustomerLimit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  usedCount?: Prisma.IntFieldUpdateOperationsInput | number
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.EnumCouponScopeFieldUpdateOperationsInput | $Enums.CouponScope
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  products?: Prisma.CouponProductUncheckedUpdateManyWithoutCouponNestedInput
+  categories?: Prisma.CouponCategoryUncheckedUpdateManyWithoutCouponNestedInput
+}
+
+
+/**
+ * Count Type CouponCountOutputType
+ */
+
+export type CouponCountOutputType = {
+  products: number
+  categories: number
+  redemptions: number
+}
+
+export type CouponCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  products?: boolean | CouponCountOutputTypeCountProductsArgs
+  categories?: boolean | CouponCountOutputTypeCountCategoriesArgs
+  redemptions?: boolean | CouponCountOutputTypeCountRedemptionsArgs
+}
+
+/**
+ * CouponCountOutputType without action
+ */
+export type CouponCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CouponCountOutputType
+   */
+  select?: Prisma.CouponCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * CouponCountOutputType without action
+ */
+export type CouponCountOutputTypeCountProductsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.CouponProductWhereInput
+}
+
+/**
+ * CouponCountOutputType without action
+ */
+export type CouponCountOutputTypeCountCategoriesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.CouponCategoryWhereInput
+}
+
+/**
+ * CouponCountOutputType without action
+ */
+export type CouponCountOutputTypeCountRedemptionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.CouponRedemptionWhereInput
+}
 
 
 export type CouponSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   code?: boolean
+  name?: boolean
+  description?: boolean
   percentage?: boolean
   fixedAmount?: boolean
+  minOrderAmount?: boolean
+  maxDiscountAmount?: boolean
   startsAt?: boolean
   expiresAt?: boolean
   usageLimit?: boolean
+  perCustomerLimit?: boolean
+  usedCount?: boolean
+  isActive?: boolean
+  scope?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  products?: boolean | Prisma.Coupon$productsArgs<ExtArgs>
+  categories?: boolean | Prisma.Coupon$categoriesArgs<ExtArgs>
+  redemptions?: boolean | Prisma.Coupon$redemptionsArgs<ExtArgs>
+  _count?: boolean | Prisma.CouponCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["coupon"]>
 
 export type CouponSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   code?: boolean
+  name?: boolean
+  description?: boolean
   percentage?: boolean
   fixedAmount?: boolean
+  minOrderAmount?: boolean
+  maxDiscountAmount?: boolean
   startsAt?: boolean
   expiresAt?: boolean
   usageLimit?: boolean
+  perCustomerLimit?: boolean
+  usedCount?: boolean
+  isActive?: boolean
+  scope?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["coupon"]>
@@ -486,11 +1137,19 @@ export type CouponSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
 export type CouponSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   code?: boolean
+  name?: boolean
+  description?: boolean
   percentage?: boolean
   fixedAmount?: boolean
+  minOrderAmount?: boolean
+  maxDiscountAmount?: boolean
   startsAt?: boolean
   expiresAt?: boolean
   usageLimit?: boolean
+  perCustomerLimit?: boolean
+  usedCount?: boolean
+  isActive?: boolean
+  scope?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["coupon"]>
@@ -498,28 +1157,71 @@ export type CouponSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
 export type CouponSelectScalar = {
   id?: boolean
   code?: boolean
+  name?: boolean
+  description?: boolean
   percentage?: boolean
   fixedAmount?: boolean
+  minOrderAmount?: boolean
+  maxDiscountAmount?: boolean
   startsAt?: boolean
   expiresAt?: boolean
   usageLimit?: boolean
+  perCustomerLimit?: boolean
+  usedCount?: boolean
+  isActive?: boolean
+  scope?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type CouponOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "code" | "percentage" | "fixedAmount" | "startsAt" | "expiresAt" | "usageLimit" | "createdAt" | "updatedAt", ExtArgs["result"]["coupon"]>
+export type CouponOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "code" | "name" | "description" | "percentage" | "fixedAmount" | "minOrderAmount" | "maxDiscountAmount" | "startsAt" | "expiresAt" | "usageLimit" | "perCustomerLimit" | "usedCount" | "isActive" | "scope" | "createdAt" | "updatedAt", ExtArgs["result"]["coupon"]>
+export type CouponInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  products?: boolean | Prisma.Coupon$productsArgs<ExtArgs>
+  categories?: boolean | Prisma.Coupon$categoriesArgs<ExtArgs>
+  redemptions?: boolean | Prisma.Coupon$redemptionsArgs<ExtArgs>
+  _count?: boolean | Prisma.CouponCountOutputTypeDefaultArgs<ExtArgs>
+}
+export type CouponIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
+export type CouponIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
 
 export type $CouponPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Coupon"
-  objects: {}
+  objects: {
+    products: Prisma.$CouponProductPayload<ExtArgs>[]
+    categories: Prisma.$CouponCategoryPayload<ExtArgs>[]
+    redemptions: Prisma.$CouponRedemptionPayload<ExtArgs>[]
+  }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
+    /**
+     * Stored upper-case; customers can type it in any case
+     */
     code: string
+    name: string
+    description: string | null
+    /**
+     * Exactly one of percentage / fixedAmount is set
+     */
     percentage: number | null
     fixedAmount: runtime.Decimal | null
+    minOrderAmount: runtime.Decimal | null
+    maxDiscountAmount: runtime.Decimal | null
     startsAt: Date
     expiresAt: Date
+    /**
+     * Total redemptions allowed (null = unlimited)
+     */
     usageLimit: number | null
+    /**
+     * Redemptions allowed per customer (null = unlimited)
+     */
+    perCustomerLimit: number | null
+    /**
+     * Live counter of redemptions on non-cancelled orders
+     */
+    usedCount: number
+    isActive: boolean
+    scope: $Enums.CouponScope
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["coupon"]>
@@ -916,6 +1618,9 @@ readonly fields: CouponFieldRefs;
  */
 export interface Prisma__CouponClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  products<T extends Prisma.Coupon$productsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Coupon$productsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CouponProductPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  categories<T extends Prisma.Coupon$categoriesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Coupon$categoriesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CouponCategoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  redemptions<T extends Prisma.Coupon$redemptionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Coupon$redemptionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CouponRedemptionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -947,11 +1652,19 @@ export interface Prisma__CouponClient<T, Null = never, ExtArgs extends runtime.T
 export interface CouponFieldRefs {
   readonly id: Prisma.FieldRef<"Coupon", 'String'>
   readonly code: Prisma.FieldRef<"Coupon", 'String'>
+  readonly name: Prisma.FieldRef<"Coupon", 'String'>
+  readonly description: Prisma.FieldRef<"Coupon", 'String'>
   readonly percentage: Prisma.FieldRef<"Coupon", 'Int'>
   readonly fixedAmount: Prisma.FieldRef<"Coupon", 'Decimal'>
+  readonly minOrderAmount: Prisma.FieldRef<"Coupon", 'Decimal'>
+  readonly maxDiscountAmount: Prisma.FieldRef<"Coupon", 'Decimal'>
   readonly startsAt: Prisma.FieldRef<"Coupon", 'DateTime'>
   readonly expiresAt: Prisma.FieldRef<"Coupon", 'DateTime'>
   readonly usageLimit: Prisma.FieldRef<"Coupon", 'Int'>
+  readonly perCustomerLimit: Prisma.FieldRef<"Coupon", 'Int'>
+  readonly usedCount: Prisma.FieldRef<"Coupon", 'Int'>
+  readonly isActive: Prisma.FieldRef<"Coupon", 'Boolean'>
+  readonly scope: Prisma.FieldRef<"Coupon", 'CouponScope'>
   readonly createdAt: Prisma.FieldRef<"Coupon", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Coupon", 'DateTime'>
 }
@@ -971,6 +1684,10 @@ export type CouponFindUniqueArgs<ExtArgs extends runtime.Types.Extensions.Intern
    */
   omit?: Prisma.CouponOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CouponInclude<ExtArgs> | null
+  /**
    * Filter, which Coupon to fetch.
    */
   where: Prisma.CouponWhereUniqueInput
@@ -989,6 +1706,10 @@ export type CouponFindUniqueOrThrowArgs<ExtArgs extends runtime.Types.Extensions
    */
   omit?: Prisma.CouponOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CouponInclude<ExtArgs> | null
+  /**
    * Filter, which Coupon to fetch.
    */
   where: Prisma.CouponWhereUniqueInput
@@ -1006,6 +1727,10 @@ export type CouponFindFirstArgs<ExtArgs extends runtime.Types.Extensions.Interna
    * Omit specific fields from the Coupon
    */
   omit?: Prisma.CouponOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CouponInclude<ExtArgs> | null
   /**
    * Filter, which Coupon to fetch.
    */
@@ -1055,6 +1780,10 @@ export type CouponFindFirstOrThrowArgs<ExtArgs extends runtime.Types.Extensions.
    */
   omit?: Prisma.CouponOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CouponInclude<ExtArgs> | null
+  /**
    * Filter, which Coupon to fetch.
    */
   where?: Prisma.CouponWhereInput
@@ -1102,6 +1831,10 @@ export type CouponFindManyArgs<ExtArgs extends runtime.Types.Extensions.Internal
    * Omit specific fields from the Coupon
    */
   omit?: Prisma.CouponOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CouponInclude<ExtArgs> | null
   /**
    * Filter, which Coupons to fetch.
    */
@@ -1151,6 +1884,10 @@ export type CouponCreateArgs<ExtArgs extends runtime.Types.Extensions.InternalAr
    */
   omit?: Prisma.CouponOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CouponInclude<ExtArgs> | null
+  /**
    * The data needed to create a Coupon.
    */
   data: Prisma.XOR<Prisma.CouponCreateInput, Prisma.CouponUncheckedCreateInput>
@@ -1198,6 +1935,10 @@ export type CouponUpdateArgs<ExtArgs extends runtime.Types.Extensions.InternalAr
    * Omit specific fields from the Coupon
    */
   omit?: Prisma.CouponOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CouponInclude<ExtArgs> | null
   /**
    * The data needed to update a Coupon.
    */
@@ -1265,6 +2006,10 @@ export type CouponUpsertArgs<ExtArgs extends runtime.Types.Extensions.InternalAr
    */
   omit?: Prisma.CouponOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CouponInclude<ExtArgs> | null
+  /**
    * The filter to search for the Coupon to update in case it exists.
    */
   where: Prisma.CouponWhereUniqueInput
@@ -1291,6 +2036,10 @@ export type CouponDeleteArgs<ExtArgs extends runtime.Types.Extensions.InternalAr
    */
   omit?: Prisma.CouponOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CouponInclude<ExtArgs> | null
+  /**
    * Filter which Coupon to delete.
    */
   where: Prisma.CouponWhereUniqueInput
@@ -1311,6 +2060,78 @@ export type CouponDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Intern
 }
 
 /**
+ * Coupon.products
+ */
+export type Coupon$productsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CouponProduct
+   */
+  select?: Prisma.CouponProductSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CouponProduct
+   */
+  omit?: Prisma.CouponProductOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CouponProductInclude<ExtArgs> | null
+  where?: Prisma.CouponProductWhereInput
+  orderBy?: Prisma.CouponProductOrderByWithRelationInput | Prisma.CouponProductOrderByWithRelationInput[]
+  cursor?: Prisma.CouponProductWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.CouponProductScalarFieldEnum | Prisma.CouponProductScalarFieldEnum[]
+}
+
+/**
+ * Coupon.categories
+ */
+export type Coupon$categoriesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CouponCategory
+   */
+  select?: Prisma.CouponCategorySelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CouponCategory
+   */
+  omit?: Prisma.CouponCategoryOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CouponCategoryInclude<ExtArgs> | null
+  where?: Prisma.CouponCategoryWhereInput
+  orderBy?: Prisma.CouponCategoryOrderByWithRelationInput | Prisma.CouponCategoryOrderByWithRelationInput[]
+  cursor?: Prisma.CouponCategoryWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.CouponCategoryScalarFieldEnum | Prisma.CouponCategoryScalarFieldEnum[]
+}
+
+/**
+ * Coupon.redemptions
+ */
+export type Coupon$redemptionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CouponRedemption
+   */
+  select?: Prisma.CouponRedemptionSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CouponRedemption
+   */
+  omit?: Prisma.CouponRedemptionOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CouponRedemptionInclude<ExtArgs> | null
+  where?: Prisma.CouponRedemptionWhereInput
+  orderBy?: Prisma.CouponRedemptionOrderByWithRelationInput | Prisma.CouponRedemptionOrderByWithRelationInput[]
+  cursor?: Prisma.CouponRedemptionWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.CouponRedemptionScalarFieldEnum | Prisma.CouponRedemptionScalarFieldEnum[]
+}
+
+/**
  * Coupon without action
  */
 export type CouponDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1322,4 +2143,8 @@ export type CouponDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalA
    * Omit specific fields from the Coupon
    */
   omit?: Prisma.CouponOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CouponInclude<ExtArgs> | null
 }

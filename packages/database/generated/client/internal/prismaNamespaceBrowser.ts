@@ -67,6 +67,9 @@ export const ModelName = {
   Order: 'Order',
   DeliveryAssignment: 'DeliveryAssignment',
   Coupon: 'Coupon',
+  CouponProduct: 'CouponProduct',
+  CouponCategory: 'CouponCategory',
+  CouponRedemption: 'CouponRedemption',
   Notification: 'Notification',
   AuditLog: 'AuditLog',
   verificationToken: 'verificationToken',
@@ -104,7 +107,9 @@ export const UserScalarFieldEnum = {
   updatedAt: 'updatedAt',
   passwordResetToken: 'passwordResetToken',
   phone: 'phone',
-  verificationToken: 'verificationToken'
+  verificationToken: 'verificationToken',
+  isActive: 'isActive',
+  isAvailable: 'isAvailable'
 } as const
 
 export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
@@ -278,7 +283,9 @@ export const OrderScalarFieldEnum = {
   type: 'type',
   kitName: 'kitName',
   kitSlug: 'kitSlug',
-  kitBasePrice: 'kitBasePrice'
+  kitBasePrice: 'kitBasePrice',
+  discountAmount: 'discountAmount',
+  couponCode: 'couponCode'
 } as const
 
 export type OrderScalarFieldEnum = (typeof OrderScalarFieldEnum)[keyof typeof OrderScalarFieldEnum]
@@ -290,7 +297,9 @@ export const DeliveryAssignmentScalarFieldEnum = {
   deliveryBoyId: 'deliveryBoyId',
   assignedAt: 'assignedAt',
   pickedAt: 'pickedAt',
-  deliveredAt: 'deliveredAt'
+  deliveredAt: 'deliveredAt',
+  acceptedAt: 'acceptedAt',
+  autoAssigned: 'autoAssigned'
 } as const
 
 export type DeliveryAssignmentScalarFieldEnum = (typeof DeliveryAssignmentScalarFieldEnum)[keyof typeof DeliveryAssignmentScalarFieldEnum]
@@ -299,16 +308,52 @@ export type DeliveryAssignmentScalarFieldEnum = (typeof DeliveryAssignmentScalar
 export const CouponScalarFieldEnum = {
   id: 'id',
   code: 'code',
+  name: 'name',
+  description: 'description',
   percentage: 'percentage',
   fixedAmount: 'fixedAmount',
+  minOrderAmount: 'minOrderAmount',
+  maxDiscountAmount: 'maxDiscountAmount',
   startsAt: 'startsAt',
   expiresAt: 'expiresAt',
   usageLimit: 'usageLimit',
+  perCustomerLimit: 'perCustomerLimit',
+  usedCount: 'usedCount',
+  isActive: 'isActive',
+  scope: 'scope',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
 
 export type CouponScalarFieldEnum = (typeof CouponScalarFieldEnum)[keyof typeof CouponScalarFieldEnum]
+
+
+export const CouponProductScalarFieldEnum = {
+  couponId: 'couponId',
+  productId: 'productId'
+} as const
+
+export type CouponProductScalarFieldEnum = (typeof CouponProductScalarFieldEnum)[keyof typeof CouponProductScalarFieldEnum]
+
+
+export const CouponCategoryScalarFieldEnum = {
+  couponId: 'couponId',
+  categoryId: 'categoryId'
+} as const
+
+export type CouponCategoryScalarFieldEnum = (typeof CouponCategoryScalarFieldEnum)[keyof typeof CouponCategoryScalarFieldEnum]
+
+
+export const CouponRedemptionScalarFieldEnum = {
+  id: 'id',
+  couponId: 'couponId',
+  userId: 'userId',
+  orderId: 'orderId',
+  discountAmount: 'discountAmount',
+  createdAt: 'createdAt'
+} as const
+
+export type CouponRedemptionScalarFieldEnum = (typeof CouponRedemptionScalarFieldEnum)[keyof typeof CouponRedemptionScalarFieldEnum]
 
 
 export const NotificationScalarFieldEnum = {
