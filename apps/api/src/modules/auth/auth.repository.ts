@@ -11,7 +11,6 @@ export const findByEmail = async (
   email: string
 ) => {
   try {
-    console.log("repo email:", email);
 
     const user = await prisma.user.findFirst({
       where: {
@@ -67,39 +66,20 @@ export const createUser = async (
 };
 
 //TESTED
+// The 6-digit code is stored together with its expiry ("123456.<epoch ms>") so expiry does not
+// depend on Redis. Issuing a code always replaces any previous one for that email.
+export const OTP_TTL_MS = 15 * 60 * 1000;
+
 export const createVerificationToken = async (email : string) => {
     const token = crypto.randomInt(100000, 1000000).toString();
-    
-    await prisma.verificationToken.create({
-        data : {
-            token,
-            userEmail : email as string
-        }
-    });
-    
+    await prisma.$transaction([
+        prisma.verificationToken.deleteMany({ where : { userEmail : email } }),
+        prisma.verificationToken.create({ data : { token : `${token}.${Date.now() + OTP_TTL_MS}`, userEmail : email } }),
+    ]);
     return token;
 }
 
-export const updateVerificationToken = async (email : string)=> {
-    const token = crypto.randomInt(100000, 1000000).toString();
-    await prisma.$transaction([
-         prisma.verificationToken.findFirst({
-            where : {
-                userEmail : email
-            }
-        }),
-         prisma.verificationToken.updateMany({
-            where : {
-                userEmail : email
-            },
-            data : {
-                token 
-            }
-        })
-    ]);
-
-    return token
-}
+export const updateVerificationToken = async (email : string)=> createVerificationToken(email);
 //TESTED
 export const verifyVerificationToken = async (token: string) => {
   const existingToken =
@@ -184,8 +164,14 @@ export const findSession = async (id : string) => {
 export const getAllSessionByUserId = async (userId : string) => {
     const sessions = await prisma.session.findMany({
         where : {
-            userId : userId as string
-        }
+            userId : userId as string,
+            revoked : false,
+            expiresAt : { gt : new Date() }
+        },
+        omit : {
+            refreshTokenHash : true
+        },
+        orderBy : { createdAt : "desc" }
     });
     return sessions;
 }

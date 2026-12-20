@@ -211,6 +211,9 @@ export default function KitCheckoutPage() {
   const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
+  // Double-submit guard
+  const isSubmittingRef = useRef(false);
+
   useEffect(() => {
     try {
       const rawPayload = localStorage.getItem(STORAGE_KEY);
@@ -299,7 +302,9 @@ export default function KitCheckoutPage() {
 
   const selectedAddress = (addresses as any[])?.find((a: any) => a.id === selectedAddressId);
 
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = useCallback(async () => {
+    if (isSubmittingRef.current) return;
+
     if (!selectedAddressId) {
       setCheckoutError('Please select a delivery address.');
       return;
@@ -312,6 +317,7 @@ export default function KitCheckoutPage() {
 
     try {
       setCheckoutError(null);
+      isSubmittingRef.current = true;
 
       const createdOrder = await createOrder({
         kitId: kitPayload.templateId,
@@ -357,6 +363,7 @@ export default function KitCheckoutPage() {
         },
         onFailure: (err: any) => {
           setCheckoutError(err?.message || 'Payment was cancelled or failed.');
+          isSubmittingRef.current = false;
         }
       });
 
@@ -364,8 +371,10 @@ export default function KitCheckoutPage() {
       setCheckoutError(
         err?.response?.data?.message || err?.message || 'An unexpected error occurred during checkout processing.'
       );
+      isSubmittingRef.current = false;
     }
-  };
+  }, [selectedAddressId, kitPayload, activeKitItems, paymentMethod, grandTotal, selectedAddress,
+      createOrder, startPayment, router]);
 
   const isSubmittingOrder = isOrderLoading || isPaymentLoading;
   const activeError = checkoutError || orderHookError || paymentHookError;

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import image from './hero.png';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import axios from 'axios';
+import { APP_URLS } from '@/lib/format';
 import api from '@/lib/interceptor/axiosRES';
 import { useRouter } from 'next/navigation';
 
@@ -24,15 +24,31 @@ export default function AdminLoginPage() {
         email,
         password,
       };
-      const result = await api.post(`/api/auth/login` , loginData , {
-        withCredentials: true,
-      })
-      router.push("/dashboard");
-      toast.success('Login successful!');
-    } catch (error:any) {
-      console.error('Login Error:', error.message | error);
-      toast.error('Login failed. Please check your credentials and try again.');
-    }finally{
+      await api.post(`/api/auth/login`, loginData, { withCredentials: true });
+      // Route by role: only admins stay here; others go to their own app.
+      const me = (await api.get('/api/auth/me')).data.user;
+      if (me?.role === 'ADMIN' || me?.role === 'SUPER_ADMIN') {
+        toast.success('Welcome back!');
+        router.push("/dashboard");
+      } else if (me?.role === 'DELIVERY') {
+        toast.message('Delivery partner account — opening the delivery app.');
+        window.location.href = APP_URLS.delivery;
+      } else {
+        toast.message('Customer account — opening the shop.');
+        window.location.href = APP_URLS.web;
+      }
+    } catch (error: any) {
+      const code = error?.response?.data?.code;
+      toast.error(
+        error?.response?.status === 429
+          ? 'Too many attempts. Please wait a few minutes.'
+          : code === 'ACCOUNT_DISABLED'
+            ? 'This account has been disabled.'
+            : code === 'EMAIL_NOT_VERIFIED'
+              ? 'Please verify your email first.'
+              : 'Invalid email or password.',
+      );
+    } finally {
       setIsLoading(false)
     }
   };

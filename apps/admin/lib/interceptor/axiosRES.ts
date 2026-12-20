@@ -8,10 +8,19 @@ import axios, {
 
 const api = setupCache(
   axios.create({
-    baseURL: process.env.NEXT_PUBLIC_BACKEND_URL as string,
+    baseURL: process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000",
     withCredentials: true,
-  })
+  }),
+  {
+    // No Cache-Control/Pragma/Expires request headers (CORS preflight) and no client-side
+    // caching: the admin must always see current data.
+    cacheTakeover: false,
+  }
 );
+api.interceptors.request.use((config) => {
+  (config as any).cache = false;
+  return config;
+});
 
 // Extend Axios config
 interface RetryRequestConfig extends InternalAxiosRequestConfig {
@@ -52,7 +61,7 @@ api.interceptors.response.use(
     }
 
     // Don't refresh if refresh endpoint itself failed
-    if (originalRequest.url?.includes("/auth/refresh")) {
+    if (originalRequest.url?.includes("/api/auth/rt-token")) {
       window.location.href = "/login";
       return Promise.reject(error);
     }
@@ -78,7 +87,7 @@ api.interceptors.response.use(
     isRefreshing = true;
 
     try {
-      await api.post("/auth/refresh");
+      await api.post("/api/auth/rt-token");
 
       processQueue();
 

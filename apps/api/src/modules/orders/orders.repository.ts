@@ -64,7 +64,9 @@ export async function findById(id: string) {
           }
         }
       },
-      payment : true
+      payment : true,
+      statusHistory : { orderBy : { createdAt : "asc" }, select : { id : true, status : true, createdAt : true } },
+      delivery : { select : { pickedAt : true, deliveredAt : true, deliveryBoy : { select : { name : true, phone : true } } } }
     }
   });
 }

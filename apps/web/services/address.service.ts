@@ -13,6 +13,9 @@ export interface AddressPayload {
   country: string;
   postalCode: string;
   isDefault?: boolean;
+  /** GPS coordinates for delivery routing */
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 

@@ -49,12 +49,12 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
   };
 
   return (
-    <div className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-[#E6D5B8]/40 bg-[#FAF8F3]/40 shadow-[0_4px_18px_rgba(27,59,43,0.03)] transition-all duration-500 ease-out hover:-translate-y-1 hover:border-[#1F5E3B]/40 hover:bg-white hover:shadow-[0_16px_30px_rgba(27,59,43,0.1)]">
+    <div className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-white/80 bg-white/75 shadow-[0_4px_20px_rgba(36,75,53,0.05),inset_0_1px_0_rgba(255,255,255,0.95)] card-enter float-on-hover liquid-card">
       
       {/* Visual Asset Container Panel */}
-      <div className="relative aspect-square w-full overflow-hidden bg-[#FAF8F3]">
+      <div className="relative aspect-square w-full product-img-wrap bg-gradient-to-br from-[#FDFBF6] to-[#EDE8D8]">
         {hasDiscount && (
-          <div className="absolute top-3 left-3 z-10 px-2.5 py-1 bg-[#C89B3C] text-[#FAF8F3] text-[9px] font-bold uppercase tracking-widest rounded">
+          <div className="absolute top-3 left-3 z-10 px-2.5 py-1 text-white text-[9px] font-bold uppercase tracking-widest rounded-full badge-pop">
             Save {discountPercentage}%
           </div>
         )}
@@ -104,33 +104,52 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
           </p>
         </div>
 
-        {/* Pricing Actions Matrix Footer */}
-        <div className="flex items-center justify-between pt-2 border-t border-[#E6D5B8]/20">
-          <div className="flex flex-col text-left">
+        {/* Pricing + Cart footer */}
+        <div className="mt-auto pt-3 border-t flex items-end justify-between gap-2"
+          style={{ borderColor: 'rgba(237,232,216,0.60)' }}>
+          <div className="flex flex-col">
             {hasDiscount && (
-              <span className="text-[10px] text-gray-400 line-through tracking-wider font-mono">
-                ₹{parsedComparePrice?.toFixed(2)}
+              <span className="text-[10px] line-through font-mono" style={{ color: '#9A7458' }}>
+                ₹{parsedComparePrice?.toLocaleString('en-IN')}
               </span>
             )}
-            <span className="text-[11px] min-[420px]:text-xs font-bold text-gray-900 font-mono tracking-wide">
-              ₹{parsedPrice.toFixed(2)}
+            <span className="text-[17px] font-bold font-mono" style={{ color: '#292B27' }}>
+              ₹{parsedPrice.toLocaleString('en-IN')}
             </span>
           </div>
 
           {inStock ? (
             <button
               onClick={handleCartAction}
-              className="h-8 w-8 rounded-lg border border-[#E6D5B8] group-hover:border-[#1F5E3B] group-hover:bg-[#1F5E3B] text-gray-600 group-hover:text-white transition-all duration-300 flex items-center justify-center cursor-pointer"
+              className="relative overflow-hidden flex items-center gap-1.5 btn-3d shimmer-btn cursor-pointer"
+              style={{
+                padding: '8px 14px',
+                borderRadius: '18px',
+                background: 'linear-gradient(135deg, #C8882A 0%, #D69A38 50%, #E8B84B 100%)',
+                border: '1px solid rgba(214,154,56,0.45)',
+                color: '#1A3426',
+                fontSize: '10px',
+                fontWeight: '700',
+                letterSpacing: '0.07em',
+                textTransform: 'uppercase',
+                boxShadow: '0 3px 0 #9A6A1A, 0 5px 16px rgba(214,154,56,0.30)',
+              }}
               title="Add to cart"
             >
+              <span className="absolute inset-x-0 top-0 h-px"
+                style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent)' }} />
               <ShoppingBag className="w-3.5 h-3.5 stroke-[1.5]" />
+              <span>Add</span>
+              <span className="absolute inset-x-0 bottom-0 h-1"
+                style={{ background: 'rgba(0,0,0,0.10)', borderRadius: '0 0 18px 18px' }} />
             </button>
           ) : (
-            <Link 
+            <Link
               href={`/products/${slug}`}
-              className="text-[9px] font-bold uppercase tracking-wider text-gray-400 hover:text-[#1F5E3B] flex items-center gap-1 transition-colors"
+              className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider transition-colors"
+              style={{ color: '#9A7458' }}
             >
-              <span>View details</span>
+              <span>View</span>
               <ArrowRight className="w-3 h-3" />
             </Link>
           )}

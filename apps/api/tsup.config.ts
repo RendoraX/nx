@@ -1,37 +1,18 @@
 import { defineConfig } from "tsup";
 
 export default defineConfig({
-  entry: ["src/server.ts"],
+  // API server and background worker.
+  entry: ["src/server.ts", "src/worker.ts"],
   outDir: "dist",
-
   format: ["esm"],
-  target: "node20",
+  target: "node22",
   platform: "node",
-
   clean: true,
   sourcemap: true,
   splitting: false,
-
   bundle: true,
   dts: false,
-
-  external: [
-    "@prisma/client",
-    "@prisma/adapter-pg",
-    "pg",
-    "dotenv",
-    "path",
-    "fs",
-    "url",
-    "crypto",
-    "stream",
-    "util",
-    "os",
-    "argon2",
-    "nodemailer",
-    "cloudinary",
-    "streamifier",
-    "multer",
-    "razorpay"
-  ],
+  // Workspace packages (relative imports) are bundled; npm dependencies are loaded from
+  // node_modules at runtime. Bundling CommonJS deps into ESM breaks their require() calls.
+  skipNodeModulesBundle: true,
 });

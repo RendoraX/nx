@@ -1,319 +1,251 @@
 'use client';
 
-import React, { use } from 'react';
-import { useOrderDetails, useUpdateOrderStatus } from '@/hooks/useOrders';
-import { ORDER_TRANSITIONS, ORDER_STATUS_FLOW, OrderStatus } from '@/types/orders';
-import {
-  ArrowLeft,
-  User,
-  CreditCard,
-  PackageCheck,
-  Calendar,
-  ShieldCheck,
-  MapPin,
-  Sparkles,
-  Box,
-} from 'lucide-react';
+import React, { use, useState } from 'react';
 import Link from 'next/link';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { ArrowLeft, MapPin, Phone, Mail, Truck, CreditCard, User, Package, History, RotateCcw } from 'lucide-react';
+import { adminApi } from '@/services/admin.api';
+import { Button, Card, ConfirmDialog, ErrorState, OrderStatusBadge, PaymentBadge, Pill, Skeleton, inputCls, labelCls } from '@/components/admin-ui';
+import { apiError, dateTime, inr, ORDER_NEXT, ORDER_STATUS_LABEL, shortId } from '@/lib/format';
 
-export default function OrderDetailsManagementPage({ params }: { params: Promise<{ id: string }> }) {
+const ACTION_LABEL: Record<string, string> = {
+  CONFIRMED: 'Confirm order',
+  PACKED: 'Start processing',
+  READY_FOR_DISPATCH: 'Mark ready for dispatch',
+  SHIPPED: 'Mark picked up (override)',
+  OUT_FOR_DELIVERY: 'Mark out for delivery (override)',
+  DELIVERED: 'Mark delivered (override)',
+};
+
+export default function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { data: order, isLoading } = useOrderDetails(id);
-  const { mutateAsync: shiftStatus, isPending } = useUpdateOrderStatus(id);
+  const qc = useQueryClient();
+  const { data: order, isLoading, error, refetch } = useQuery({ queryKey: ['order', id], queryFn: () => adminApi.order(id), refetchInterval: 20_000 });
+  const { data: partners } = useQuery({ queryKey: ['partners', 'active'], queryFn: () => adminApi.partners({ status: 'active' }) });
 
-  if (isLoading || !order) {
-    return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center space-y-3 bg-slate-50 rounded-2xl border border-slate-200">
-        <div className="w-8 h-8 border-3 border-emerald-200 border-t-emerald-600 rounded-full animate-spin" />
-        <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">Loading Order Flow Matrix...</p>
-      </div>
-    );
-  }
+  const [pending, setPending] = useState<string | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [refundOpen, setRefundOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [partnerId, setPartnerId] = useState('');
 
-  const validNextActions: OrderStatus[] = ORDER_TRANSITIONS[order.status as OrderStatus] || [];
-
-  const handleStatusChange = async (newStatus: OrderStatus) => {
-    if (newStatus === order.status) return;
-    await shiftStatus(newStatus as any);
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['order', id] });
+    qc.invalidateQueries({ queryKey: ['orders'] });
+    qc.invalidateQueries({ queryKey: ['orders-summary'] });
+    qc.invalidateQueries({ queryKey: ['overview'] });
+    qc.invalidateQueries({ queryKey: ['partners'] });
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'DELIVERED':
-        return 'bg-emerald-100 text-emerald-800 border-emerald-300';
-      case 'PACKED':
-      case 'SHIPPED':
-      case 'OUT_FOR_DELIVERY':
-      case 'CONFIRMED':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-      case 'CANCELLED':
-        return 'bg-rose-50 text-rose-700 border-rose-200';
-      default:
-        return 'bg-amber-50 text-amber-800 border-amber-200';
-    }
-  };
+  const statusMut = useMutation({
+    mutationFn: (status: string) => adminApi.setOrderStatus(id, status),
+    onSuccess: (o: any) => {
+      const a = o?.assignment;
+      toast.success(`Order is now “${ORDER_STATUS_LABEL[o.status] ?? o.status}”.`);
+      if (o?.status === 'READY_FOR_DISPATCH') {
+        if (a?.assigned) toast.success('A delivery partner was assigned automatically.');
+        else toast.warning('No delivery partner is available right now. Assign one manually below.');
+      }
+      setPending(null);
+      refresh();
+    },
+    onError: (e) => { toast.error(apiError(e)); setPending(null); },
+  });
+  const cancelMut = useMutation({
+    mutationFn: () => adminApi.cancelOrder(id, reason || undefined),
+    onSuccess: (o: any) => {
+      toast.success('Order cancelled. Stock and coupon use were returned.');
+      if (o?.needsRefund) toast.warning('This order was paid online. Issue the refund from this page.');
+      setCancelOpen(false);
+      refresh();
+    },
+    onError: (e) => toast.error(apiError(e)),
+  });
+  const refundMut = useMutation({
+    mutationFn: () => adminApi.refundOrder(id),
+    onSuccess: () => { toast.success('Refund issued.'); setRefundOpen(false); refresh(); },
+    onError: (e) => toast.error(apiError(e)),
+  });
+  const assignMut = useMutation({
+    mutationFn: (pid: string) => adminApi.assignOrder(id, pid),
+    onSuccess: () => { toast.success('Delivery partner assigned.'); setPartnerId(''); refresh(); },
+    onError: (e) => toast.error(apiError(e)),
+  });
 
-  const primaryNextStep = validNextActions.find((st) => st !== 'CANCELLED');
+  if (error) return <ErrorState message={apiError(error, 'Could not load this order.')} onRetry={() => refetch()} />;
+  if (isLoading || !order) return <div className="space-y-4"><Skeleton className="h-16" /><div className="grid gap-4 lg:grid-cols-3"><Skeleton className="h-64 lg:col-span-2" /><Skeleton className="h-64" /></div></div>;
+
+  // Moving back from "ready for dispatch" to "processing" is a correction, shown separately.
+  const next = (ORDER_NEXT[order.status] ?? []).filter((s) => s !== 'CANCELLED' && !(order.status === 'READY_FOR_DISPATCH' && s === 'PACKED'));
+  const canMoveBack = order.status === 'READY_FOR_DISPATCH' && !order.delivery?.pickedAt;
+  const canCancel = (ORDER_NEXT[order.status] ?? []).includes('CANCELLED');
+  const canAssign = ['CONFIRMED', 'PACKED', 'READY_FOR_DISPATCH'].includes(order.status);
+  const paidOnline = order.payment?.provider === 'RAZORPAY' && order.payment?.status === 'SUCCESS';
+  const blockedConfirm = order.status === 'PENDING' && order.payment?.provider === 'RAZORPAY' && order.payment?.status !== 'SUCCESS';
+  const a = order.address ?? order.Address;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 p-4 md:p-8 space-y-6 font-sans">
-      {/* Top Navigation */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 bg-white p-5 rounded-2xl shadow-sm border">
-        <div className="flex items-center gap-4">
-          <Link
-            href="/orders"
-            className="p-2 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200 rounded-xl transition-all shadow-sm group"
-          >
-            <ArrowLeft className="w-4 h-4 text-slate-600 group-hover:text-emerald-700" />
-          </Link>
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <Link href="/orders" aria-label="Back to orders" className="rounded-lg border border-gray-200 p-2 hover:bg-gray-50"><ArrowLeft className="h-4 w-4" /></Link>
           <div>
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-emerald-600" />
-              <h1 className="text-lg font-bold text-slate-900 tracking-tight">Order Audit Workspace</h1>
-            </div>
-            <p className="text-xs text-slate-500 font-mono mt-0.5">ID: {order.id}</p>
+            <h2 className="flex items-center gap-2 text-base font-bold text-gray-900">Order {shortId(order.id)} <OrderStatusBadge status={order.status} /></h2>
+            <p className="text-[11px] text-gray-500">Placed {dateTime(order.createdAt)} · {order.type === 'KIT' ? `Custom kit: ${order.kitName}` : 'Products'}</p>
           </div>
         </div>
-
-        <div className="flex items-center gap-3">
-          <span
-            className={`px-3 py-1 text-xs font-semibold tracking-wide border rounded-full ${getStatusBadge(
-              order.status
-            )}`}
-          >
-            ● {order.status}
-          </span>
-          <span className="px-3 py-1 bg-emerald-600 text-white text-xs font-bold rounded-full shadow-sm">
-            ₹{Number(order.totalAmount || order.amount || 0).toFixed(2)}
-          </span>
+        <div className="flex flex-wrap gap-2">
+          {next.map((s) => (
+            <Button
+              key={s}
+              variant={ACTION_LABEL[s]?.includes('override') ? 'secondary' : 'primary'}
+              disabled={(s === 'CONFIRMED' && blockedConfirm) || statusMut.isPending}
+              title={s === 'CONFIRMED' && blockedConfirm ? 'Online orders are confirmed automatically once paid' : undefined}
+              onClick={() => setPending(s)}
+            >
+              {ACTION_LABEL[s] ?? ORDER_STATUS_LABEL[s]}
+            </Button>
+          ))}
+          {canMoveBack && <Button variant="secondary" onClick={() => setPending('PACKED')}>Back to processing</Button>}
+          {canCancel && <Button variant="danger" onClick={() => setCancelOpen(true)}>Cancel order</Button>}
+          {order.status === 'CANCELLED' && paidOnline && <Button variant="secondary" onClick={() => setRefundOpen(true)}><RotateCcw className="h-3.5 w-3.5" /> Refund payment</Button>}
         </div>
       </div>
+      {blockedConfirm && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Waiting for online payment. The order confirms itself when Razorpay reports the payment.</p>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Main Content Column */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Quick Admin Controller */}
-          <div className="bg-white p-5 rounded-2xl border border-emerald-100 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Quick State Controller
-                </h2>
-              </div>
-              <span className="text-[10px] text-slate-400 font-mono">FSM Flow Enabled</span>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          <Card title={<span className="flex items-center gap-1.5"><Package className="h-3.5 w-3.5" /> Items</span>}>
+            <div className="-m-4 overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-gray-50 text-[10px] uppercase tracking-wider text-gray-500"><tr><th className="px-4 py-2 text-left">Product</th><th className="px-4 py-2 text-left">SKU</th><th className="px-4 py-2 text-right">Qty</th><th className="px-4 py-2 text-right">Price</th><th className="px-4 py-2 text-right">Total</th></tr></thead>
+                <tbody className="divide-y divide-gray-100">
+                  {order.items?.map((it: any) => (
+                    <tr key={it.id}>
+                      <td className="px-4 py-2.5"><span className="font-semibold">{it.variant?.product?.name}</span><span className="block text-[11px] text-gray-500">{it.variant?.size}</span></td>
+                      <td className="px-4 py-2.5 font-mono text-[11px] text-gray-500">{it.variant?.sku}</td>
+                      <td className="px-4 py-2.5 text-right">{it.quantity}</td>
+                      <td className="px-4 py-2.5 text-right">{inr(it.price)}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold">{inr(Number(it.price) * it.quantity)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
+            <dl className="mt-6 ml-auto max-w-xs space-y-1 text-xs">
+              <div className="flex justify-between"><dt className="text-gray-500">Subtotal</dt><dd>{inr(order.subtotal)}</dd></div>
+              {Number(order.discountAmount) > 0 && <div className="flex justify-between text-emerald-700"><dt>Discount {order.couponCode && <Pill tone="emerald">{order.couponCode}</Pill>}</dt><dd>−{inr(order.discountAmount)}</dd></div>}
+              <div className="flex justify-between"><dt className="text-gray-500">Delivery</dt><dd>{Number(order.shippingAmount) === 0 ? 'Free' : inr(order.shippingAmount)}</dd></div>
+              <div className="flex justify-between border-t border-gray-100 pt-1 text-sm font-bold"><dt>Total</dt><dd>{inr(order.totalAmount)}</dd></div>
+            </dl>
+          </Card>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {/* Dynamic Step Action */}
-              {primaryNextStep ? (
-                <button
-                  disabled={isPending}
-                  onClick={() => handleStatusChange(primaryNextStep)}
-                  className="flex items-center justify-center gap-2 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition-all shadow-md disabled:opacity-50 cursor-pointer"
-                >
-                  <PackageCheck className="w-4 h-4" />
-                  Advance to {primaryNextStep}
-                </button>
-              ) : (
-                <div className="flex items-center justify-center py-2.5 px-4 bg-slate-100 text-slate-500 font-bold text-xs rounded-xl border border-slate-200">
-                  No Next Step Available
-                </div>
-              )}
+          <Card title={<span className="flex items-center gap-1.5"><History className="h-3.5 w-3.5" /> Timeline</span>}>
+            <ol className="space-y-3 border-l border-gray-200 pl-4">
+              {order.statusHistory?.map((h: any) => (
+                <li key={h.id} className="relative">
+                  <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500" />
+                  <div className="flex flex-wrap items-center gap-2 text-xs"><OrderStatusBadge status={h.status} /><span className="text-gray-500">{dateTime(h.createdAt)}</span></div>
+                  {h.note && <p className="mt-0.5 text-xs text-gray-600">{h.note}</p>}
+                </li>
+              ))}
+            </ol>
+          </Card>
+        </div>
 
-              {/* Status Flow Selector */}
-              <div>
-                <select
-                  disabled={isPending}
-                  value={order.status}
-                  onChange={(e) => handleStatusChange(e.target.value as OrderStatus)}
-                  className="w-full py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white cursor-pointer disabled:opacity-50"
-                >
-                  {ORDER_STATUS_FLOW.map((st) => (
-                    <option key={st} value={st}>
-                      Set Status: {st}
+        <div className="space-y-4">
+          <Card title={<span className="flex items-center gap-1.5"><Truck className="h-3.5 w-3.5" /> Delivery</span>}>
+            {order.delivery ? (
+              <div className="space-y-1 text-xs">
+                <p className="text-sm font-semibold text-gray-900">{order.delivery.deliveryBoy?.name}</p>
+                {order.delivery.deliveryBoy?.phone && <a className="flex items-center gap-1 text-emerald-700" href={`tel:${order.delivery.deliveryBoy.phone}`}><Phone className="h-3 w-3" />{order.delivery.deliveryBoy.phone}</a>}
+                <p className="text-gray-500">Assigned {dateTime(order.delivery.assignedAt)} {order.delivery.autoAssigned ? '(automatic)' : '(by admin)'}</p>
+                <p className="text-gray-500">Accepted: {order.delivery.acceptedAt ? dateTime(order.delivery.acceptedAt) : 'not yet'}</p>
+                {order.delivery.pickedAt && <p className="text-gray-500">Picked up {dateTime(order.delivery.pickedAt)}</p>}
+                {order.delivery.deliveredAt && <p className="text-gray-500">Delivered {dateTime(order.delivery.deliveredAt)}</p>}
+              </div>
+            ) : (
+              <p className="text-xs text-gray-500">
+                {order.status === 'READY_FOR_DISPATCH' ? <Pill tone="amber">Awaiting partner</Pill> : 'No partner yet.'}{' '}
+                {['CONFIRMED', 'PACKED'].includes(order.status) && 'A partner is assigned automatically when you mark the order ready for dispatch.'}
+              </p>
+            )}
+            {canAssign && (
+              <div className="mt-4 space-y-2 border-t border-gray-100 pt-3">
+                <label htmlFor="partner" className={labelCls}>{order.delivery ? 'Reassign to' : 'Assign manually'}</label>
+                <select id="partner" value={partnerId} onChange={(e) => setPartnerId(e.target.value)} className={inputCls}>
+                  <option value="">Choose a delivery partner…</option>
+                  {partners?.filter((p) => p.id !== order.delivery?.deliveryBoyId).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} — {p.isAvailable ? 'on duty' : 'off duty'}, {p.counts.active} active
                     </option>
                   ))}
                 </select>
-              </div>
-            </div>
-
-            {/* FSM Valid Next Transitions */}
-            {validNextActions.length > 0 && (
-              <div className="pt-2">
-                <p className="text-[10px] text-slate-400 font-mono mb-2 uppercase tracking-wider">
-                  Recommended Workflow Steps
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {validNextActions.map((nextSt) => (
-                    <button
-                      key={nextSt}
-                      disabled={isPending}
-                      onClick={() => handleStatusChange(nextSt)}
-                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all cursor-pointer ${
-                        nextSt === 'CANCELLED'
-                          ? 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'
-                          : 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-600 hover:text-white'
-                      }`}
-                    >
-                      → Advance to {nextSt}
-                    </button>
-                  ))}
-                </div>
+                <Button className="w-full" disabled={!partnerId} loading={assignMut.isPending} onClick={() => assignMut.mutate(partnerId)}>
+                  {order.delivery ? 'Reassign' : 'Assign'}
+                </Button>
+                {partners && partners.length === 0 && <p className="text-[11px] text-gray-500">No active delivery partners. Add one under Delivery Partners.</p>}
               </div>
             )}
-          </div>
+          </Card>
 
-          {/* Line Items */}
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-2">
-                <Box className="w-4 h-4 text-emerald-600" /> Line Items
-              </h2>
-              <span className="text-[10px] font-mono text-slate-400">
-                {(order.items || []).length} Item(s)
-              </span>
+          <Card title={<span className="flex items-center gap-1.5"><User className="h-3.5 w-3.5" /> Customer</span>}>
+            <div className="space-y-1 text-xs">
+              <Link href={`/users?customer=${order.user?.id}`} className="text-sm font-semibold text-gray-900 hover:text-emerald-700">{order.user?.name}</Link>
+              <p className="flex items-center gap-1 text-gray-600"><Mail className="h-3 w-3" /> {order.user?.email}</p>
+              {(a?.phone || order.user?.phone) && <a href={`tel:${a?.phone ?? order.user?.phone}`} className="flex items-center gap-1 text-emerald-700"><Phone className="h-3 w-3" /> {a?.phone ?? order.user?.phone}</a>}
             </div>
+            {a && (
+              <div className="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-700">
+                <p className="mb-1 flex items-center gap-1 font-semibold"><MapPin className="h-3 w-3" /> Delivery address</p>
+                <p>{a.fullName}</p><p>{a.line1}</p>{a.line2 && <p>{a.line2}</p>}<p>PIN {a.postalCode}</p>
+              </div>
+            )}
+          </Card>
 
-            <div className="divide-y divide-slate-100">
-              {(order.items || []).map((item: any) => {
-                const productName = item.variant?.product?.name || item.productName || item.productId;
-                const sku = item.variant?.sku || item.sku || 'N/A';
-                const size = item.variant?.size;
-
-                return (
-                  <div key={item.id} className="py-3 flex items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                      <p className="font-bold text-sm text-slate-900">{productName}</p>
-                      <div className="flex items-center gap-2 text-xs text-slate-500 font-mono">
-                        <span>SKU: {sku}</span>
-                        {size && <span>• Size: {size}</span>}
-                      </div>
-                    </div>
-                    <div className="text-right font-mono">
-                      <p className="text-xs text-slate-500">
-                        {item.quantity} × ₹{Number(item.price).toFixed(2)}
-                      </p>
-                      <p className="font-bold text-sm text-emerald-700">
-                        ₹{(Number(item.quantity) * Number(item.price)).toFixed(2)}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
+          <Card title={<span className="flex items-center gap-1.5"><CreditCard className="h-3.5 w-3.5" /> Payment</span>}>
+            <div className="space-y-1 text-xs">
+              <PaymentBadge status={order.payment?.status} provider={order.payment?.provider} />
+              <p className="text-gray-600">Amount: <b>{inr(order.payment?.amount)}</b></p>
+              <p className="text-gray-600">Method: {order.payment?.provider === 'COD' ? 'Cash on delivery' : 'Online (Razorpay)'}</p>
+              {order.payment?.transactionId && <p className="break-all font-mono text-[11px] text-gray-500">{order.payment.transactionId}</p>}
             </div>
-
-            <div className="pt-4 border-t border-slate-100 space-y-1.5 font-mono text-xs">
-              <div className="flex justify-between text-slate-500">
-                <span>Subtotal</span>
-                <span>₹{Number(order.subtotal || 0).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-slate-500">
-                <span>Shipping Fee</span>
-                <span>₹{Number(order.shippingAmount || 0).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between pt-2 border-t border-slate-200 font-bold text-sm text-slate-900">
-                <span>Total Amount</span>
-                <span className="text-emerald-700">
-                  ₹{Number(order.totalAmount || order.amount || 0).toFixed(2)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Customer & Address Details */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-2 border-b border-slate-100 pb-2">
-                <User className="w-4 h-4 text-emerald-600" /> Customer Profile
-              </h3>
-              <div className="space-y-1 text-xs">
-                <p className="font-bold text-slate-900 text-sm">{order.user?.name || order.Address?.fullName || 'N/A'}</p>
-                <p className="text-slate-500 font-mono">{order.user?.email || 'N/A'}</p>
-                <p className="text-slate-600 font-mono">{order.user?.phone || order.Address?.phone || 'N/A'}</p>
-                <div className="pt-2">
-                  <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 font-mono text-[10px] font-semibold rounded border border-emerald-200">
-                    Role: {order.user?.role || 'USER'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-2 border-b border-slate-100 pb-2">
-                <MapPin className="w-4 h-4 text-emerald-600" /> Destination Matrix
-              </h3>
-              {order.Address ? (
-                <div className="space-y-1 text-xs text-slate-600">
-                  <p className="font-bold text-slate-900">{order.Address.fullName}</p>
-                  <p>{order.Address.line1}</p>
-                  {order.Address.line2 && <p>{order.Address.line2}</p>}
-                  <p className="font-mono text-emerald-700 font-medium">PIN: {order.Address.postalCode}</p>
-                  <p className="font-mono text-slate-500">Phone: {order.Address.phone}</p>
-                </div>
-              ) : (
-                <p className="text-xs text-slate-400 italic">No destination address provided.</p>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Sidebar Column */}
-        <div className="space-y-6">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-2 border-b border-slate-100 pb-2">
-              <CreditCard className="w-4 h-4 text-emerald-600" /> Payment Ledger
-            </h3>
-            <div className="space-y-2 text-xs">
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500">Provider</span>
-                <span className="font-bold text-slate-800 font-mono uppercase">
-                  {order.payment?.provider || 'COD'}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500">Gateway Status</span>
-                <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono text-[10px] font-bold rounded">
-                  {order.payment?.status || 'PENDING'}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500">Amount</span>
-                <span className="font-mono font-bold text-slate-900">
-                  ₹{Number(order.payment?.amount || order.totalAmount || 0).toFixed(2)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-2 border-b border-slate-100 pb-2">
-              <Calendar className="w-4 h-4 text-emerald-600" /> Historical Timeline
-            </h3>
-
-            <div className="relative border-l border-slate-200 ml-2 pl-4 space-y-4 py-1">
-              <div className="relative">
-                <span className="absolute -left-[21px] top-1 bg-emerald-600 rounded-full w-2.5 h-2.5 ring-4 ring-white" />
-                <p className="text-[10px] font-mono text-slate-400">
-                  {new Date(order.createdAt).toLocaleString()}
-                </p>
-                <p className="text-xs font-bold text-slate-800">Order Placed (PENDING)</p>
-              </div>
-
-              {((order.statusHistory || order.timeline) || []).map((log: any) => (
-                <div key={log.id} className="relative">
-                  <span className="absolute -left-[21px] top-1 bg-slate-400 rounded-full w-2.5 h-2.5 ring-4 ring-white" />
-                  <p className="text-[10px] font-mono text-slate-400">
-                    {new Date(log.createdAt).toLocaleString()}
-                  </p>
-                  <p className="text-xs font-bold text-slate-800">{log.status || log.toStatus}</p>
-                  {log.note && <p className="text-[11px] text-slate-500 italic mt-0.5">"{log.note}"</p>}
-                </div>
-              ))}
-            </div>
-          </div>
+          </Card>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={!!pending}
+        title="Change order status"
+        message={<>Move order {shortId(order.id)} from <b>{ORDER_STATUS_LABEL[order.status]}</b> to <b>{pending ? ORDER_STATUS_LABEL[pending] : ''}</b>?{pending === 'READY_FOR_DISPATCH' && !order.delivery && ' The least-busy available delivery partner will be assigned automatically.'}</>}
+        confirmLabel="Update status"
+        loading={statusMut.isPending}
+        onConfirm={() => pending && statusMut.mutate(pending)}
+        onClose={() => setPending(null)}
+      />
+      <ConfirmDialog
+        open={cancelOpen}
+        danger
+        title="Cancel this order?"
+        message="Reserved stock and any coupon use are returned. The customer and delivery partner will see the order as cancelled."
+        confirmLabel="Cancel order"
+        loading={cancelMut.isPending}
+        onConfirm={() => cancelMut.mutate()}
+        onClose={() => setCancelOpen(false)}
+      >
+        <label className={labelCls} htmlFor="reason">Reason (optional, shown in the timeline)</label>
+        <input id="reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} className={inputCls} />
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={refundOpen}
+        title="Refund payment"
+        message={<>Refund {inr(order.payment?.amount)} to the customer through Razorpay?</>}
+        confirmLabel="Issue refund"
+        loading={refundMut.isPending}
+        onConfirm={() => refundMut.mutate()}
+        onClose={() => setRefundOpen(false)}
+      />
     </div>
   );
 }

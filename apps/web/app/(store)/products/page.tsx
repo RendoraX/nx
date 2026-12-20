@@ -9,10 +9,12 @@ import { ProductFilter } from '@/components/shop/product-filter';
 import { ProductSort } from '@/components/shop/product-sort';
 import { ProductCard } from '@/components/shop/product-card';
 import { ProductSkeleton } from '@/components/shop/product-skeleton';
+import { ProductCardSkeleton } from '@/components/ui/Skeleton';
 import { EmptyProducts } from '@/components/shop/empty-products';
 import { Pagination } from '@/components/shop/pagination';
 import { useDebounce } from '@/hooks/useDebounce';
 import { SlidersHorizontal, RefreshCw, ShoppingBag, ChevronRight, Sparkles, X } from 'lucide-react';
+import { AnimatedBackground } from '@/components/ui/AnimatedBackground';
 
 type ProductSortValue = 'price_asc' | 'price_desc' | 'rating' | 'newest';
 
@@ -116,7 +118,7 @@ export default function ProductsPage() {
           </div>
           <button 
             onClick={() => refetch()} 
-            className="w-full h-11 border border-[#1F5E3B] text-[#FCFAF7] bg-[#1F5E3B] text-[10px] sm:text-[11px] font-mono font-medium uppercase tracking-[0.25em] hover:bg-[#154128] hover:shadow-md transition-all duration-300 active:scale-[0.98] cursor-pointer rounded-2xs flex items-center justify-center gap-2"
+            className="w-full h-11 border border-[#1F5E3B] text-[#FCFAF7] bg-[#1F5E3B] text-[10px] sm:text-[11px] font-mono font-medium uppercase tracking-[0.25em] hover:bg-[#154128] hover:shadow-md transition-all duration-300 active:scale-[0.98] cursor-pointer rounded-2xs flex items-center justify-center gap-2 shimmer-btn"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Retry Connection</span>
@@ -129,8 +131,10 @@ export default function ProductsPage() {
   return (
     <div className="w-full min-h-screen bg-[#FCFAF7] overflow-x-hidden antialiased flex flex-col text-[#2B2B2B] selection:bg-[#1F5E3B]/10 relative">
       
-      {/* Background Glow */}
-      <div className="absolute top-0 right-0 w-[500px] sm:w-[700px] h-[500px] sm:h-[700px] bg-gradient-to-b from-[#C89B3C]/8 via-[#1F5E3B]/5 to-transparent blur-3xl pointer-events-none -z-10 animate-pulse" style={{ animationDuration: '8s' }} />
+      {/* Animated morphing blobs background */}
+      <div className="absolute inset-0 -z-10 overflow-hidden">
+        <AnimatedBackground variant="light" />
+      </div>
 
       {/* HERO SECTION */}
       <section className="w-full bg-white/70 backdrop-blur-md border-b border-[#EAE3D2] py-8 sm:py-16 md:py-20 px-4 sm:px-6 lg:px-8 relative z-10">
@@ -276,26 +280,20 @@ export default function ProductsPage() {
           {isLoading ? (
             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5 lg:gap-6 w-full">
               {Array.from({ length: 6 }).map((_, idx) => (
-                <div key={idx} className="bg-white border border-[#EAE3D2] p-2.5 sm:p-4 rounded-2xs sm:rounded-sm shadow-2xs">
-                  <ProductSkeleton />
-                </div>
+                <ProductCardSkeleton key={idx} />
               ))}
             </div>
           ) : data?.products && data.products.length > 0 ? (
             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5 lg:gap-6 w-full">
-              {data.products.map((product) => (
-                <div 
-                  key={product.id} 
-                  className="bg-white border border-[#EAE3D2] hover:border-[#1F5E3B]/60 p-2.5 sm:p-4 rounded-2xs sm:rounded-sm transition-all duration-300 flex flex-col relative group shadow-2xs hover:shadow-md hover:-translate-y-0.5"
-                >
+              {data.products.map((product, idx) => (
                   <ProductCard 
+                    key={product.id}
                     product={{
                       ...product,
                       variants: product.variants || []
                     }} 
                     onAddToCart={(id) => console.log(`Item successfully added to your cart: ${id}`)}
                   />
-                </div>
               ))}
             </div>
           ) : (

@@ -1,3 +1,4 @@
+import { WishlistPageSkeleton } from '@/components/ui/Skeleton';
 "use client";
 
 import React, { useState, useMemo } from "react";
@@ -238,19 +239,7 @@ const handleRemove = async (productId: string, variantId: string) => {
           
           {/* Skeleton Loading State */}
           {isLoading && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {[...Array(4)].map((_, i) => (
-                <div
-                  key={i}
-                  className="backdrop-blur-xl bg-white/50 border border-[#C89B3C]/20 rounded-3xl p-5 animate-pulse space-y-4"
-                >
-                  <div className="w-full h-56 bg-white/80 rounded-2xl border border-[#EAE3D2]/50" />
-                  <div className="h-4 bg-zinc-200/80 rounded-lg w-3/4" />
-                  <div className="h-3 bg-zinc-100/80 rounded-lg w-1/2" />
-                  <div className="h-10 bg-zinc-200/80 rounded-xl w-full mt-4" />
-                </div>
-              ))}
-            </div>
+            <WishlistPageSkeleton count={4} />
           )}
 
           {/* Error State */}

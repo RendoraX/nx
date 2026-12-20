@@ -4,6 +4,11 @@ import { AuthService } from "../services/auth.service";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAuthContext } from "../providers/AuthProviders";
+import api from "@/lib/axios";
+
+// Each role has its own app. Admins and delivery partners are sent to theirs after login.
+const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL ?? "http://localhost:3001";
+const DELIVERY_URL = process.env.NEXT_PUBLIC_DELIVERY_URL ?? "http://localhost:3002";
 
 export function useLogin() {
   const [loading, setLoading] = useState(false);
@@ -22,13 +27,24 @@ export function useLogin() {
 
       const data = await AuthService.login(credentials);
 
-      console.log("LOGIN SUCCESS:", data);
-
       if (!data.success) {
         throw new Error(data.message || "Login failed");
       }
 
-      // 1. Refresh global user context state
+      // 1. Role-based destination (the API decides the role; nothing is trusted from the client).
+      const me = (await api.get("/api/auth/session")).data?.user;
+      if (me?.role === "ADMIN" || me?.role === "SUPER_ADMIN") {
+        toast("Admin account — opening the admin dashboard.");
+        window.location.href = ADMIN_URL;
+        return;
+      }
+      if (me?.role === "DELIVERY") {
+        toast("Delivery partner account — opening the delivery app.");
+        window.location.href = DELIVERY_URL;
+        return;
+      }
+
+      // 2. Refresh global user context state
       await refreshSession();
 
       // 2. Prevent redirect loops if target is /login
@@ -38,13 +54,9 @@ export function useLogin() {
           ? target
           : "/account";
 
-      console.log("GOING TO:", safeRedirect);
-
       router.replace(safeRedirect);
 
     } catch (err: any) {
-      console.error("LOGIN ERROR:", err);
-
       toast(err.message || "Check your credentials and try again.");
       setError(
         err?.message || "Check your credentials and try again."

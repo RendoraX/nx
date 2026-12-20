@@ -7,8 +7,12 @@ export interface Address {
   city: string;
   state: string;
   postalCode: string;
+  country?: string;
   phone: string;
   isDefault?: boolean;
+  /** GPS coordinates stored with address for delivery app routing */
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export type AddressPayload = Address;
@@ -22,6 +26,7 @@ export interface OrderItemPayload {
 export interface CreateOrderPayload {
   addressId: string;
   paymentMethod: "COD" | "ONLINE";
+  couponCode?: string;
   items?: OrderItemPayload[];
 }
 
@@ -52,7 +57,7 @@ export interface VerifyPaymentPayload {
   razorpay_payment_id: string;
   razorpay_order_id: string;
   razorpay_signature: string;
-  amount : string;
+  amount?: string;
 }
 
 export interface VerifyPaymentResponse {

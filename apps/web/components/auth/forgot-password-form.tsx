@@ -23,7 +23,7 @@ export function ForgotPasswordForm() {
       await AuthService.forgotPassword(email);
       setSuccess(true);
     } catch (err: any) {
-      setError(err?.message || 'Unable to parse password recovery pipelines.');
+      setError(err?.message || 'Could not send the reset link. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -88,7 +88,7 @@ export function ForgotPasswordForm() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full h-11 bg-[#1F5E3B] hover:bg-[#16442A] text-white disabled:bg-gray-100 disabled:text-gray-400 font-bold text-xs uppercase tracking-widest rounded-xl shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer"
+          className="w-full h-11 bg-[#1F5E3B] shimmer-btn hover:bg-[#16442A] text-white disabled:bg-gray-100 disabled:text-gray-400 font-bold text-xs uppercase tracking-widest rounded-xl shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer"
         >
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Send Reset Vector'}
         </button>

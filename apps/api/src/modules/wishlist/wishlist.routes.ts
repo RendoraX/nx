@@ -24,5 +24,20 @@ router.delete(
     deleteItemFromWishlistController
 )
 
+// Same, without the wishlist id in the URL (the user's own wishlist is used).
+router.delete(
+    '/wishlist',
+    authMiddleware,
+    async (req : any, res, next) => {
+        try {
+            const { getWishlist } = await import('./wishlist.repository');
+            const list = await getWishlist({ userId: req.user.id } as any);
+            if (!list) return res.status(404).json({ success: false, message: "Wishlist not found." });
+            req.params.id = list.id;
+            return deleteItemFromWishlistController(req, res);
+        } catch (e) { next(e); }
+    }
+)
+
 
 export default router;

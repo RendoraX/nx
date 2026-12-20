@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { adminMiddleware } from "../../middleware/admin.middleware";
-import { guestMiddleware } from "../../middleware/guest.middleware";
 import { securityHeadersMiddleware } from "../../middleware/security.middleware";
 import { authMiddleware } from "../../middleware/auth.middleware";
 import upload from '../../utils/multer'
@@ -13,7 +12,7 @@ router.post(
     securityHeadersMiddleware,
     authMiddleware,
     adminMiddleware,
-    upload.any(),
+    upload.array('images', 10),
     createCustomPoojaKitEndpoint
 );
 
@@ -21,7 +20,7 @@ router.get(
     '/custkits',
     securityHeadersMiddleware,
     authMiddleware,
-    upload.any(),
+    upload.array('images', 10),
     getAllCustomkitEndpoint
 );
 
@@ -30,8 +29,7 @@ router.patch(
     securityHeadersMiddleware,
     authMiddleware,
     adminMiddleware,
-    guestMiddleware,
-    upload.any(),
+    upload.array('images', 10),
     updatePoojaKitEndpoint
 );
 
@@ -40,7 +38,17 @@ router.delete(
     securityHeadersMiddleware,
     authMiddleware,
     adminMiddleware,
-    upload.any(),
+    upload.array('images', 10),
     deletePoojaKitEndpoint
 );
+// Public kit page: only active kits are visible.
+router.get('/custkits/slug/:slug', async (req, res, next) => {
+    try {
+        const { getKitBySlug } = await import('./admin.repository');
+        const kit = await getKitBySlug(String(req.params.slug));
+        if (!kit || !kit.isActive) return res.status(404).json({ success: false, message: "Kit not found." });
+        return res.status(200).json({ success: true, kit });
+    } catch (e) { next(e); }
+});
+
 export default router

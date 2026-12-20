@@ -16,11 +16,17 @@ import {
   Crown
 } from 'lucide-react';
 import { useOrders } from '@/hooks/secure_hook/useOrder'; // Adjust path if needed
+import { Key } from 'lucide-react';
+
+const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000').replace(/\/$/, '');
+import OrderTracker, { CUSTOMER_STATUS_LABEL } from '@/components/account/order/OrderTracker';
+import { OrderDetailSkeleton } from '@/components/ui/Skeleton';
 
 type OrderStatus = 
   | 'PENDING'
   | 'CONFIRMED'
   | 'PACKED'
+  | 'READY_FOR_DISPATCH'
   | 'SHIPPED'
   | 'OUT_FOR_DELIVERY'
   | 'DELIVERED'
@@ -37,6 +43,12 @@ export default function OrderDetailPage({ params }: { params: Promise<{ orderid:
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState<boolean>(false);
+
+  // Delivery OTP state
+  const [otp, setOtp] = useState<string | null>(null);
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [otpExpiry, setOtpExpiry] = useState<number>(0); // minutes
 
   // 1. Fetch real order data on mount
   useEffect(() => {
@@ -60,6 +72,32 @@ export default function OrderDetailPage({ params }: { params: Promise<{ orderid:
         });
     }
   }, [orderId, getOrder]);
+
+  // Keep tracking up to date while the order is on its way.
+  useEffect(() => {
+    if (!orderId || !order || ['DELIVERED', 'CANCELLED'].includes(order.status)) return;
+    const t = setInterval(() => {
+      getOrder(orderId).then((r: any) => setOrder(r?.order || r)).catch(() => undefined);
+    }, 30000);
+    return () => clearInterval(t);
+  }, [orderId, order?.status, getOrder]);
+
+  // Fetch the customer's delivery OTP from the backend.
+  const fetchOtp = async () => {
+    setOtpLoading(true);
+    setOtpError(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/orders/${orderId}/delivery-otp`, { credentials: 'include' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.message ?? 'Could not fetch OTP');
+      setOtp(data.otp);
+      setOtpExpiry(data.expiresInMinutes ?? 10);
+    } catch (err: any) {
+      setOtpError(err?.message ?? 'Failed to load OTP. Please try again.');
+    } finally {
+      setOtpLoading(false);
+    }
+  };
 
   // Business Protection Guard: Only allow user cancellation during PENDING phase.
   const isCancellable = order?.status === 'PENDING';
@@ -85,42 +123,13 @@ export default function OrderDetailPage({ params }: { params: Promise<{ orderid:
 
   // Friendly human-readable label mapper
   const getFriendlyStatusLabel = (status: OrderStatus | string): string => {
-    const mapping: Record<string, string> = {
-      PENDING: 'Order Placed',
-      CONFIRMED: 'Confirmed & Preparing',
-      PACKED: 'Packed & Sealed',
-      SHIPPED: 'Dispatched to Courier',
-      OUT_FOR_DELIVERY: 'Out for Delivery Today',
-      DELIVERED: 'Delivered',
-      CANCELLED: 'Cancelled & Refunded'
-    };
+    const mapping: Record<string, string> = CUSTOMER_STATUS_LABEL;
     return mapping[status] || status || 'Processing';
   };
 
-  // 3. Premium Loading State
+  // 3. Skeleton Loading State
   if (loading || apiLoading) {
-    return (
-      <div className="min-h-screen bg-[#1B3B2B] text-[#FCFAF7] flex flex-col items-center justify-center p-6 relative overflow-hidden font-sans">
-        <div className="absolute top-1/4 -left-20 w-72 h-72 bg-[#C89B3C]/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-20 w-72 h-72 bg-[#C89B3C]/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative flex flex-col items-center text-center space-y-6 max-w-sm">
-          <div className="relative w-20 h-20 flex items-center justify-center">
-            <div className="absolute inset-0 border-2 border-[#C89B3C]/20 border-t-[#C89B3C] rounded-full animate-spin" />
-            <Crown className="w-8 h-8 text-[#C89B3C] animate-pulse" />
-          </div>
-
-          <div className="space-y-2">
-            <h3 className="font-serif text-xl font-normal tracking-wide text-[#FCFAF7]">
-              Retrieving Vault Ledger
-            </h3>
-            <p className="text-[11px] font-mono tracking-widest text-[#C89B3C] uppercase">
-              Loading Order Details...
-            </p>
-          </div>
-        </div>
-      </div>
-    );
+    return <OrderDetailSkeleton />;
   }
 
   // 4. Error State
@@ -225,6 +234,69 @@ export default function OrderDetailPage({ params }: { params: Promise<{ orderid:
           
           {/* Left Side: Items Manifest */}
           <div className="lg:col-span-2 space-y-4">
+            <OrderTracker order={order} />
+
+            {/* ── Customer OTP Section (shown when delivery partner has arrived) ── */}
+            {['OUT_FOR_DELIVERY', 'ARRIVED'].includes(order.status) && (
+              <div className="rounded-xl border-2 border-[#C89B3C] bg-[#FDF8EF] p-5 shadow-sm">
+                <div className="flex items-start gap-3 mb-4">
+                  <div className="rounded-full bg-[#C89B3C]/15 p-2">
+                    <Key className="h-5 w-5 text-[#C89B3C]" />
+                  </div>
+                  <div>
+                    {order.status === 'ARRIVED' ? (
+                      <>
+                        <h3 className="font-semibold text-[#1B3B2B] text-base">Your delivery partner has arrived! 🏠</h3>
+                        <p className="text-sm text-[#7C7467] mt-1">
+                          Share your delivery OTP with the delivery partner to confirm receipt of your order.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <h3 className="font-semibold text-[#1B3B2B] text-base">Order Out for Delivery</h3>
+                        <p className="text-sm text-[#7C7467] mt-1">
+                          Your delivery partner is on the way. You can view your OTP in advance.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {otp ? (
+                  <div className="text-center">
+                    <p className="text-xs font-semibold text-[#7C7467] uppercase tracking-wider mb-2">Your Delivery OTP</p>
+                    <div className="flex gap-2 justify-center my-3">
+                      {otp.split('').map((digit, i) => (
+                        <span key={i} className="flex h-14 w-11 items-center justify-center rounded-xl border-2 border-[#C89B3C] bg-white text-2xl font-bold text-[#1B3B2B] shadow-sm">
+                          {digit}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="text-xs text-[#7C7467]">OTP expires in {otpExpiry} minutes. Do not share with anyone except your delivery partner.</p>
+                    <button
+                      onClick={fetchOtp}
+                      disabled={otpLoading}
+                      className="mt-3 text-xs text-[#1B3B2B] underline underline-offset-2 hover:text-[#C89B3C] disabled:opacity-50"
+                    >
+                      {otpLoading ? 'Refreshing…' : 'Request new OTP'}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="text-center">
+                    {otpError && <p className="text-sm text-red-600 bg-red-50 rounded-lg p-2 mb-3">⚠️ {otpError}</p>}
+                    <button
+                      onClick={fetchOtp}
+                      disabled={otpLoading}
+                      className="w-full rounded-lg bg-[#1B3B2B] text-[#EAE3D2] py-3 font-semibold text-sm disabled:opacity-50 hover:bg-[#1B3B2B]/90 transition-colors"
+                    >
+                      {otpLoading ? 'Loading OTP…' : order.status === 'ARRIVED' ? 'View My OTP' : 'View Delivery OTP'}
+                    </button>
+                    <p className="text-xs text-[#7C7467] mt-2">The OTP is shown only to you and is not visible to your delivery partner.</p>
+                  </div>
+                )}
+              </div>
+            )}
+
             <h3 className="font-serif text-lg font-medium text-[#1B3B2B] border-b border-[#EAE3D2] pb-2">Items in this Order</h3>
             
             {itemsList.map((item: any) => {
@@ -302,7 +374,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ orderid:
               <div className="text-xs text-[#7C7467] space-y-1 font-light leading-relaxed">
                 <p className="font-semibold text-[#1A1A1A]">{address.fullName || 'Valued Client'}</p>
                 <p>{address.line1}{address.line2 ? `, ${address.line2}` : ''}</p>
-                <p>{address.city}, {address.state}</p>
+                {(address.city || address.state) && <p>{[address.city, address.state].filter(Boolean).join(", ")}</p>}
                 <p className="font-mono">{address.postalCode}</p>
                 {address.phone && (
                   <p className="pt-1 font-mono text-[11px] flex items-center gap-1.5 text-[#1B3B2B]">
@@ -324,6 +396,12 @@ export default function OrderDetailPage({ params }: { params: Promise<{ orderid:
                   <span>Subtotal:</span>
                   <span className="font-mono">₹{subtotal.toFixed(2)}</span>
                 </div>
+                {Number(order.discountAmount || 0) > 0 && (
+                  <div className="flex justify-between text-[#1F5E3B] pt-2">
+                    <span>Discount{order.couponCode ? ` (${order.couponCode})` : ''}:</span>
+                    <span className="font-mono">−₹{Number(order.discountAmount).toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-[#7C7467] pt-2">
                   <span>Shipping & Handling:</span>
                   <span className="font-mono text-[#C89B3C] uppercase text-[10px] font-bold">
@@ -331,7 +409,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ orderid:
                   </span>
                 </div>
                 <div className="flex justify-between text-[#1B3B2B] font-bold text-sm pt-3">
-                  <span>Total Amount Paid:</span>
+                  <span>{order.payment?.status === 'SUCCESS' ? 'Total paid:' : 'Total:'}</span>
                   <span className="font-mono text-base">₹{totalAmount.toFixed(2)}</span>
                 </div>
               </div>

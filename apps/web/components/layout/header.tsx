@@ -1,270 +1,342 @@
-// apps/web/components/layout/header.tsx
+// components/layout/header.tsx
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuthContext } from '../../providers/AuthProviders';
 import { useCart } from '../../providers/CartProvider';
 import { useLanguage } from '../../providers/LanguageProvider';
 import type { Language } from '../../providers/LanguageProvider';
-import { 
-  Sparkles, Menu, X, Search, Globe, Heart, ShoppingBag, User, LogOut, Loader2,
-  Package, MapPin, Laptop, Star, Bell, Settings, Compass
+import {
+  Search, Globe, Heart, ShoppingBag, User, LogOut, Loader2,
+  Package, MapPin, Laptop, Star, Bell, Settings, ChevronDown,
+  Sparkles, Menu, X, Compass, Home, Layers
 } from 'lucide-react';
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const pathname = usePathname();
-  
-  const { user, loading, isAuthenticated, logout } = useAuthContext();
-  const { cart } = useCart();
-  const { language, setLanguage, t } = useLanguage();
-  const cartItemCount = cart?.itemCount || 0;
-  const isHomeActive = pathname === '/';
-  const isShopActive = pathname.startsWith('/products');
-  const isCustomKitActive = pathname.startsWith('/bespoke');
-  const isWishlistActive = pathname.startsWith('/account/wishlist');
-  const isCartActive = pathname.startsWith('/account/cart');
-  const isAccountActive = pathname.startsWith('/account') && !isWishlistActive && !isCartActive;
-  const isAuthPage = pathname === '/login' || pathname === '/register';
-  const cartHref = loading
-    ? '#'
-    : isAuthenticated
-      ? '/account/cart'
-      : '/login?redirectTo=%2Faccount%2Fcart';
+  const [dropdownOpen, setDropdownOpen]     = useState(false);
+  const [searchQuery, setSearchQuery]       = useState('');
+  const [searchFocused, setSearchFocused]   = useState(false);
+  const [scrolled, setScrolled]             = useState(false);
 
-  // Close the desktop dropdown menu when clicking anywhere outside of it
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const searchRef   = useRef<HTMLInputElement>(null);
+  const pathname    = usePathname();
+  const router      = useRouter();
+
+  const { user, loading, isAuthenticated, logout } = useAuthContext();
+  const { cart }     = useCart();
+  const { language, setLanguage, t } = useLanguage();
+
+  const cartItemCount  = cart?.itemCount || 0;
+  const isHomeActive   = pathname === '/';
+  const isShopActive   = pathname.startsWith('/products');
+  const isKitActive    = pathname.startsWith('/bespoke');
+  const isWishActive   = pathname.startsWith('/account/wishlist');
+  const isCartActive   = pathname.startsWith('/account/cart');
+  const isAccActive    = pathname.startsWith('/account') && !isWishActive && !isCartActive;
+  const isAuthPage     = pathname === '/login' || pathname === '/register';
+
+  const cartHref = loading ? '#' : isAuthenticated ? '/account/cart' : '/login?redirectTo=%2Faccount%2Fcart';
+
+  // Scroll detection for glass depth effect
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setDropdownOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    const onScroll = () => setScrolled(window.scrollY > 20);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  if (isAuthPage) {
-    return null;
-  }
+  // Click outside dropdown
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) setDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === '/' && !['INPUT','TEXTAREA'].includes((e.target as HTMLElement).tagName)) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (e.key === 'Escape') { searchRef.current?.blur(); setDropdownOpen(false); setMobileMenuOpen(false); }
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, []);
+
+  const handleSearch = useCallback((e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const q = searchQuery.trim();
+    if (q) { router.push(`/products?search=${encodeURIComponent(q)}`); setSearchQuery(''); searchRef.current?.blur(); }
+  }, [searchQuery, router]);
+
+  if (isAuthPage) return null;
 
   return (
     <>
-      {/* Announcement Strip */}
-      <div className="bg-[#1B3B2B] text-[#FCFAF7] text-[10px] py-1.5 px-4 text-center font-medium tracking-[0.2em] uppercase border-b border-[#EAE3D2]/20 flex items-center justify-center gap-2">
-        <Sparkles className="h-3 w-3 text-[#C89B3C]" />
-        <span>{t('Purity Is Our Pride • Fast Worldwide Handling • Traditional Sourcing')}</span>
+      {/* ── Announcement bar ── */}
+      <div className="relative overflow-hidden bg-dark-gradient text-xs py-2.5 px-4 text-center tracking-widest uppercase font-semibold"
+        style={{ background: 'linear-gradient(90deg, #1A3426 0%, #244B35 40%, #2D5E42 70%, #1A3426 100%)' }}
+      >
+        {/* Shimmer sweep */}
+        <div className="absolute inset-0 pointer-events-none"
+          style={{ background: 'linear-gradient(90deg, transparent 0%, rgba(214,154,56,0.08) 50%, transparent 100%)', animation: 'shimmerBar 4s ease-in-out infinite' }} />
+        <span className="relative text-[#F8F5EC]/90 text-[10px]">
+          <span className="text-[#D69A38]">✦</span>
+          {' '}Free Delivery on Orders ₹499+{' '}
+          <span className="hidden sm:inline text-[#D69A38]/60 mx-2">·</span>
+          <span className="hidden sm:inline">Traditional Sourcing · AYUSH Quality</span>
+          {' '}<span className="text-[#D69A38]">✦</span>
+        </span>
       </div>
 
-      {/* Header Container */}
-      <header className="sticky top-0 z-50 bg-[#FCFAF7]/90 backdrop-blur-md border-b border-[#EAE3D2] transition-all duration-300">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
-          
-          {/* Logo & Mobile Menu Toggle */}
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <button 
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)} 
-              className="p-1.5 text-[#1A1A1A] hover:text-[#1B3B2B] focus:outline-none lg:hidden"
-              aria-label={t('Toggle Navigation Menu')}
-              aria-expanded={mobileMenuOpen}
-            >
-              {mobileMenuOpen ? <X className="h-5 w-5 stroke-[1.5]" /> : <Menu className="h-5 w-5 stroke-[1.5]" />}
-            </button>
-            <Link href="/" className="text-left focus:outline-none">
-              <span className="font-serif text-lg md:text-xl font-normal tracking-tight text-[#1B3B2B] block">Shri Ayurved</span>
-            </Link>
-            <label className="flex items-center gap-1 text-[#7C7467] lg:hidden">
-              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-              <select
-                aria-label={t('Language')}
-                value={language}
-                onChange={(event) => setLanguage(event.target.value as Language)}
-                className="max-w-[90px] bg-transparent text-[10px] font-medium focus:outline-none"
+      {/* ── Main header ── */}
+      <header className={`sticky top-0 z-50 transition-all duration-500 ${
+        scrolled
+          ? 'glass shadow-premium border-b border-white/40'
+          : 'bg-[#FDFBF6]/80 backdrop-blur-md border-b border-[#EDE8D8]/60'
+      }`}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+
+          {/* Mobile menu button */}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="p-2 lg:hidden text-[#292B27] hover:text-[#244B35] rounded-xl hover:bg-[#244B35]/8 transition-all"
+            aria-label="Toggle menu"
+          >
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+
+          {/* Logo */}
+          <Link href="/" className="flex-shrink-0 group">
+            <div className="flex items-center gap-2.5">
+              {/* Brand mark */}
+              <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 shadow-green-glow"
+                style={{ background: 'linear-gradient(135deg, #244B35 0%, #3D7A56 100%)' }}
               >
-                <option value="en">English</option>
-                <option value="hi">हिन्दी</option>
-                <option value="mr">मराठी</option>
-                <option value="mwr">मारवाड़ी</option>
-                <option value="gu">ગુજરાતી</option>
-                <option value="sa">संस्कृतम्</option>
-              </select>
-            </label>
-          </div>
-
-          {/* Premium Search Bar */}
-          <div className="hidden md:flex flex-1 max-w-md relative">
-            <input
-              type="text"
-              placeholder={t('Search by Formulation, Herb, Ritual...')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-white border border-[#EAE3D2] text-[11px] rounded-none pl-3 pr-10 py-1.5 focus:outline-none focus:border-[#1B3B2B] text-[#1A1A1A] tracking-wide placeholder-[#A39785]"
-            />
-            <div className="absolute right-2.5 top-2 flex items-center gap-1.5 text-[#A39785]">
-              <Search className="h-3.5 w-3.5 stroke-[1.5]" />
+                <Sparkles className="w-4 h-4 text-[#D69A38]" />
+              </div>
+              <div className="leading-none">
+                <span className="font-serif text-[18px] font-semibold tracking-tight text-gradient-green block"
+                  style={{ WebkitTextFillColor: 'initial', background: 'none', color: '#244B35' }}>
+                  Shri Ayurved
+                </span>
+                <span className="text-[8px] font-mono uppercase tracking-[0.25em] text-[#D69A38]/80 block mt-px hidden sm:block">
+                  Traditional Wellness
+                </span>
+              </div>
             </div>
-          </div>
+          </Link>
 
-          {/* Navigation Items & User Dashboard Actions */}
-          <div className="hidden lg:flex items-center gap-1 md:gap-2">
-            <nav className="hidden lg:flex items-center gap-6 text-[11px] font-medium uppercase tracking-[0.2em] text-[#7C7467] mr-4">
-              <Link href="/philosophy" className="hover:text-[#1B3B2B] transition-colors duration-300">{t('Philosophy')}</Link>
-              <Link href="/products" className="text-[#1B3B2B] font-semibold tracking-[0.2em]">{t('Shop')}</Link>
-              <Link href="/bespoke" className="hover:text-[#1B3B2B] transition-colors duration-300">{t('Custom Kit')}</Link>
+          {/* Desktop search */}
+          <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-sm relative">
+            <input
+              ref={searchRef}
+              type="search"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              placeholder={t('Search herbs, oils, puja items…')}
+              className={`w-full text-[12px] rounded-2xl pl-4 pr-11 py-2.5 transition-all duration-300 font-medium text-[#292B27] placeholder-[#9A7458]/60
+                ${searchFocused
+                  ? 'bg-white border border-[#557A46] shadow-[0_0_0_3px_rgba(85,122,70,0.12)]'
+                  : 'bg-[#F8F5EC]/70 border border-[#EDE8D8] hover:border-[#D69A38]/40'
+                }`}
+              aria-label="Search products"
+            />
+            <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9A7458] hover:text-[#244B35] transition-colors">
+              <Search className="h-4 w-4" />
+            </button>
+            {!searchFocused && !searchQuery && (
+              <span className="absolute right-9 top-1/2 -translate-y-1/2 text-[9px] text-[#D69A38]/50 font-mono hidden lg:block pointer-events-none">/</span>
+            )}
+          </form>
+
+          {/* Desktop nav + icons */}
+          <div className="hidden lg:flex items-center gap-1">
+            <nav className="flex items-center gap-6 mr-4">
+              {[
+                { href: '/philosophy', label: t('Philosophy') },
+                { href: '/products', label: t('Shop') },
+                { href: '/bespoke', label: t('Custom Kit') },
+              ].map(({ href, label }) => (
+                <Link key={href} href={href}
+                  className={`text-[11px] font-semibold uppercase tracking-[0.15em] transition-all duration-200 pb-0.5 relative group
+                    ${pathname.startsWith(href) && href !== '/' ? 'text-[#244B35]' : 'text-[#6B6F66] hover:text-[#244B35]'}`}
+                >
+                  {label}
+                  <span className={`absolute -bottom-0.5 left-0 h-0.5 rounded-full transition-all duration-300
+                    ${pathname.startsWith(href) && href !== '/' ? 'w-full bg-[#D69A38]' : 'w-0 bg-[#D69A38] group-hover:w-full'}`} />
+                </Link>
+              ))}
             </nav>
 
-            <div className="h-3 w-[1px] bg-[#EAE3D2] hidden lg:block mr-2"></div>
+            <div className="h-5 w-px bg-[#EDE8D8] mx-1" />
 
-            <label className="p-1.5 text-[#1A1A1A] hover:text-[#1B3B2B] flex items-center gap-1 text-[10px] font-medium uppercase tracking-widest transition-colors duration-300">
-              <Globe className="h-3.5 w-3.5 text-[#A39785] stroke-[1.5]" />
-              <select
-                aria-label={t('Language')}
-                value={language}
-                onChange={(event) => setLanguage(event.target.value as Language)}
-                className="bg-transparent text-[#7C7467] focus:outline-none"
-              >
-                <option value="en">English</option>
-                <option value="hi">हिन्दी</option>
+            {/* Language */}
+            <label className="flex items-center gap-1 text-[#6B6F66] hover:text-[#244B35] cursor-pointer transition-colors px-2 py-1 rounded-lg hover:bg-[#244B35]/5">
+              <Globe className="h-3.5 w-3.5" />
+              <select value={language} onChange={e => setLanguage(e.target.value as Language)}
+                className="bg-transparent text-[10px] font-semibold uppercase tracking-widest focus:outline-none cursor-pointer text-[#6B6F66]"
+                aria-label="Language">
+                <option value="en">EN</option>
+                <option value="hi">हिंदी</option>
                 <option value="mr">मराठी</option>
-                <option value="mwr">मारवाड़ी</option>
-                <option value="gu">ગુજરાતી</option>
-                <option value="sa">संस्कृतम्</option>
+                <option value="gu">ગુ</option>
+                <option value="sa">सं</option>
               </select>
             </label>
 
-            <Link href={isAuthenticated ? "/account/wishlist" : "/login?redirectTo=/account/wishlist"} className="p-1.5 text-[#1A1A1A] hover:text-[#1B3B2B] transition-colors duration-300">
-              <Heart className="h-3.5 w-3.5 stroke-[1.5]" />
+            {/* Wishlist */}
+            <Link href={isAuthenticated ? '/account/wishlist' : '/login?redirectTo=/account/wishlist'}
+              className="p-2 text-[#6B6F66] hover:text-[#244B35] hover:bg-[#244B35]/8 rounded-xl transition-all"
+              aria-label="Wishlist">
+              <Heart className="h-4 w-4" />
             </Link>
 
-            <Link
-              href={cartHref}
-              onClick={(event) => {
-                if (loading) event.preventDefault();
-              }}
-              aria-disabled={loading}
-              className="p-1.5 text-[#1A1A1A] hover:text-[#1B3B2B] relative transition-colors duration-300"
-            >
-              <ShoppingBag className="h-3.5 w-3.5 stroke-[1.5]" />
-              <span className="absolute top-1.5 right-1.5 w-1 h-1 bg-[#1B3B2B] rounded-full"></span>
+            {/* Cart */}
+            <Link href={cartHref} onClick={e => { if (loading) e.preventDefault(); }}
+              className="relative p-2 text-[#6B6F66] hover:text-[#244B35] hover:bg-[#244B35]/8 rounded-xl transition-all"
+              aria-label={`Cart${cartItemCount > 0 ? ` (${cartItemCount})` : ''}`}>
+              <ShoppingBag className="h-4 w-4" />
+              {cartItemCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 rounded-full text-[9px] font-bold flex items-center justify-center leading-none animate-scale-in"
+                  style={{ background: 'linear-gradient(135deg, #C8882A, #D69A38)', color: '#fff' }}>
+                  {cartItemCount > 99 ? '99+' : cartItemCount}
+                </span>
+              )}
             </Link>
 
-            {/* Auth Conditional Context Handshake Node */}
-            <div className="flex items-center gap-1 border-l border-[#EAE3D2] pl-1 ml-1 relative" ref={dropdownRef}>
+            {/* Account */}
+            <div className="relative" ref={dropdownRef}>
               {loading ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#A39785] m-1.5" />
+                <div className="p-2"><Loader2 className="h-4 w-4 animate-spin text-[#9A7458]" /></div>
               ) : isAuthenticated ? (
                 <>
-                  {/* Account Name Dropdown Trigger Button */}
-                  <button 
-                    onClick={() => setDropdownOpen(!dropdownOpen)}
-                    className="p-1.5 text-[#1B3B2B] flex items-center gap-1 text-[11px] font-medium transition-colors duration-300 focus:outline-none cursor-pointer"
-                  >
-                    <User className="h-3.5 w-3.5 stroke-[1.5]" />
-                    <span className="hidden xl:inline max-w-[75px] truncate">{user?.name}</span>
+                  <button onClick={() => setDropdownOpen(!dropdownOpen)}
+                    className="flex items-center gap-1.5 p-2 text-[#6B6F66] hover:text-[#244B35] hover:bg-[#244B35]/8 rounded-xl transition-all focus:outline-none"
+                    aria-expanded={dropdownOpen}>
+                    <div className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0"
+                      style={{ background: 'linear-gradient(135deg, #244B35, #557A46)' }}>
+                      {user?.name?.[0]?.toUpperCase() || <User className="h-3.5 w-3.5" />}
+                    </div>
+                    <ChevronDown className={`h-3 w-3 transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`} />
                   </button>
 
-                  {/* Responsive Absolute Float Dropdown Card (Desktop Context) */}
                   {dropdownOpen && (
-                    <div className="hidden lg:block absolute right-0 top-full mt-2 w-56 bg-[#FCFAF7] border border-[#EAE3D2] shadow-md divide-y divide-[#EAE3D2] text-left z-50">
-                      <div className="px-4 py-2.5">
-                        <p className="text-[10px] uppercase font-semibold text-[#A39785] tracking-wider">{t('Signed in as')}</p>
-                        <p className="text-xs font-medium text-[#1B3B2B] truncate mt-0.5">{user?.name}</p>
-                      </div>
-                      <div className="py-1 flex flex-col">
-                        <Link href="/account" onClick={() => setDropdownOpen(false)} className="px-4 py-2 text-[11px] text-[#7C7467] hover:text-[#1B3B2B] hover:bg-[#1B3B2B]/5 font-medium flex items-center gap-2.5 transition-colors">
-                          <Settings className="h-3.5 w-3.5 stroke-[1.5]" /> {t('Account Settings')}
-                        </Link>
-                        <Link href="/account?tab=orders" onClick={() => setDropdownOpen(false)} className="px-4 py-2 text-[11px] text-[#7C7467] hover:text-[#1B3B2B] hover:bg-[#1B3B2B]/5 font-medium flex items-center gap-2.5 transition-colors">
-                          <Package className="h-3.5 w-3.5 stroke-[1.5]" /> {t('Order History')}
-                        </Link>
-                        <Link href="/account?tab=addresses" onClick={() => setDropdownOpen(false)} className="px-4 py-2 text-[11px] text-[#7C7467] hover:text-[#1B3B2B] hover:bg-[#1B3B2B]/5 font-medium flex items-center gap-2.5 transition-colors">
-                          <MapPin className="h-3.5 w-3.5 stroke-[1.5]" /> {t('Saved Addresses')}
-                        </Link>
-                        <Link href="/account?tab=sessions" onClick={() => setDropdownOpen(false)} className="px-4 py-2 text-[11px] text-[#7C7467] hover:text-[#1B3B2B] hover:bg-[#1B3B2B]/5 font-medium flex items-center gap-2.5 transition-colors">
-                          <Laptop className="h-3.5 w-3.5 stroke-[1.5]" /> {t('Logged-in Devices')}
-                        </Link>
-                        <Link href="/account?tab=reviews" onClick={() => setDropdownOpen(false)} className="px-4 py-2 text-[11px] text-[#7C7467] hover:text-[#1B3B2B] hover:bg-[#1B3B2B]/5 font-medium flex items-center gap-2.5 transition-colors">
-                          <Star className="h-3.5 w-3.5 stroke-[1.5]" /> {t('My Reviews')}
-                        </Link>
-                        <Link href="/account?tab=notifications" onClick={() => setDropdownOpen(false)} className="px-4 py-2 text-[11px] text-[#7C7467] hover:text-[#1B3B2B] hover:bg-[#1B3B2B]/5 font-medium flex items-center gap-2.5 transition-colors">
-                          <Bell className="h-3.5 w-3.5 stroke-[1.5]" /> {t('Notifications')}
-                        </Link>
+                    <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl overflow-hidden z-50 animate-slide-down shadow-premium glass"
+                      role="menu">
+                      <div className="px-4 py-3 border-b border-white/40">
+                        <div className="text-[9px] uppercase font-bold tracking-widest text-[#9A7458]">{t('Signed in as')}</div>
+                        <div className="text-sm font-serif font-semibold text-[#244B35] truncate mt-0.5">{user?.name}</div>
                       </div>
                       <div className="py-1">
-                        <button 
-                          onClick={() => { logout(); setDropdownOpen(false); }}
-                          className="w-full px-4 py-2 text-[11px] font-medium text-red-700 hover:bg-red-50 flex items-center gap-2.5 text-left cursor-pointer transition-colors"
-                        >
-                          <LogOut className="h-3.5 w-3.5 stroke-[1.5]" /> {t('Sign Out')}
+                        {[
+                          { href: '/account', icon: Settings, label: t('Account Settings') },
+                          { href: '/account?tab=orders', icon: Package, label: t('Order History') },
+                          { href: '/account?tab=addresses', icon: MapPin, label: t('Saved Addresses') },
+                          { href: '/account?tab=sessions', icon: Laptop, label: t('Devices') },
+                          { href: '/account?tab=reviews', icon: Star, label: t('My Reviews') },
+                          { href: '/account?tab=notifications', icon: Bell, label: t('Notifications') },
+                        ].map(({ href, icon: Icon, label }) => (
+                          <Link key={href} href={href} role="menuitem" onClick={() => setDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-[11px] font-medium text-[#6B6F66] hover:text-[#244B35] hover:bg-[#244B35]/6 transition-colors">
+                            <Icon className="h-3.5 w-3.5 text-[#D69A38]" />
+                            {label}
+                          </Link>
+                        ))}
+                      </div>
+                      <div className="border-t border-white/40 py-1">
+                        <button onClick={() => { logout(); setDropdownOpen(false); }}
+                          className="w-full flex items-center gap-2.5 px-4 py-2 text-[11px] font-semibold text-red-600 hover:bg-red-50/60 transition-colors text-left">
+                          <LogOut className="h-3.5 w-3.5" />
+                          {t('Sign Out')}
                         </button>
                       </div>
                     </div>
                   )}
                 </>
               ) : (
-                <Link href="/login" className="p-1.5 text-[#1A1A1A] hover:text-[#1B3B2B] transition-colors duration-300">
-                  <User className="h-3.5 w-3.5 stroke-[1.5]" />
+                <Link href="/login" className="p-2 text-[#6B6F66] hover:text-[#244B35] hover:bg-[#244B35]/8 rounded-xl transition-all">
+                  <User className="h-4 w-4" />
                 </Link>
               )}
             </div>
           </div>
+
+          {/* Mobile: cart icon */}
+          <div className="flex items-center gap-1 lg:hidden">
+            <Link href={cartHref} className="relative p-2 text-[#6B6F66]" aria-label="Cart">
+              <ShoppingBag className="h-5 w-5" />
+              {cartItemCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-0.5 rounded-full text-[9px] font-bold flex items-center justify-center"
+                  style={{ background: 'linear-gradient(135deg, #C8882A, #D69A38)', color: '#fff' }}>
+                  {cartItemCount > 9 ? '9+' : cartItemCount}
+                </span>
+              )}
+            </Link>
+          </div>
         </div>
 
-        {/* Responsive Mobile Drawer Menu Layout */}
+        {/* Mobile search bar */}
+        <div className="md:hidden border-t border-[#EDE8D8]/60 px-4 py-2">
+          <form onSubmit={handleSearch} className="relative">
+            <input type="search" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+              placeholder={t('Search products…')}
+              className="w-full bg-[#F8F5EC]/70 border border-[#EDE8D8] text-[12px] rounded-xl pl-4 pr-10 py-2.5 focus:outline-none focus:border-[#557A46] text-[#292B27] placeholder-[#9A7458]/60" />
+            <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9A7458]">
+              <Search className="h-4 w-4" />
+            </button>
+          </form>
+        </div>
+
+        {/* Mobile slide menu */}
         {mobileMenuOpen && (
-          <div className="border-t border-[#EAE3D2] bg-[#FCFAF7] px-6 py-5 space-y-4 shadow-sm transition-all duration-300 divide-y divide-[#EAE3D2]/60 lg:hidden">
-            <div className="space-y-3 pb-3">
-              <Link href="/philosophy" onClick={() => setMobileMenuOpen(false)} className="block text-[11px] uppercase tracking-[0.2em] font-medium text-[#7C7467] hover:text-[#1B3B2B]">{t('Philosophy')}</Link>
-              <Link href="/products" onClick={() => setMobileMenuOpen(false)} className="block text-[11px] uppercase tracking-[0.2em] font-medium text-[#1B3B2B]">{t('Shop')}</Link>
-              <Link href="/bespoke" onClick={() => setMobileMenuOpen(false)} className="block text-[11px] uppercase tracking-[0.2em] font-medium text-[#7C7467] hover:text-[#1B3B2B]">{t('Custom Kit')}</Link>
-            </div>
-            <div className="pt-4 space-y-2.5 text-left">
+          <div className="lg:hidden border-t border-[#EDE8D8]/60 glass px-6 py-5 space-y-5 animate-slide-down">
+            <nav className="space-y-1">
+              {[
+                { href: '/', label: t('Home') },
+                { href: '/philosophy', label: t('Philosophy') },
+                { href: '/products', label: t('Shop All Products') },
+                { href: '/bespoke', label: t('Custom Puja Kit') },
+              ].map(({ href, label }) => (
+                <Link key={href} href={href} onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
+                    pathname === href || (pathname.startsWith(href) && href !== '/')
+                      ? 'bg-[#244B35]/8 text-[#244B35]'
+                      : 'text-[#292B27] hover:bg-[#244B35]/5 hover:text-[#244B35]'
+                  }`}>
+                  {label}
+                </Link>
+              ))}
+            </nav>
+            <div className="pt-2 border-t border-[#EDE8D8]/60">
               {loading ? (
-                <div className="flex items-center justify-center py-2 text-[#A39785]" aria-label="Checking account status">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                </div>
+                <div className="flex items-center gap-2 text-[#9A7458] text-xs"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
               ) : isAuthenticated ? (
-                <>
-                  <p className="text-[10px] uppercase font-semibold text-[#A39785] tracking-wider pl-1">{t('Dashboard Menu')} ({user?.name})</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 pt-1">
-                    <Link href="/account" onClick={() => setMobileMenuOpen(false)} className="py-1.5 text-[11px] text-[#7C7467] hover:text-[#1B3B2B] font-medium flex items-center gap-2">
-                      <Settings className="h-3.5 w-3.5 stroke-[1.5]" /> {t('Account Settings')}
-                    </Link>
-                    <Link href="/account?tab=orders" onClick={() => setMobileMenuOpen(false)} className="py-1.5 text-[11px] text-[#7C7467] hover:text-[#1B3B2B] font-medium flex items-center gap-2">
-                      <Package className="h-3.5 w-3.5 stroke-[1.5]" /> {t('Order History')}
-                    </Link>
-                    <Link href="/account?tab=addresses" onClick={() => setMobileMenuOpen(false)} className="py-1.5 text-[11px] text-[#7C7467] hover:text-[#1B3B2B] font-medium flex items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 stroke-[1.5]" /> {t('Saved Addresses')}
-                    </Link>
-                    <Link href="/account?tab=sessions" onClick={() => setMobileMenuOpen(false)} className="py-1.5 text-[11px] text-[#7C7467] hover:text-[#1B3B2B] font-medium flex items-center gap-2">
-                      <Laptop className="h-3.5 w-3.5 stroke-[1.5]" /> {t('Logged-in Devices')}
-                    </Link>
-                    <Link href="/account?tab=reviews" onClick={() => setMobileMenuOpen(false)} className="py-1.5 text-[11px] text-[#7C7467] hover:text-[#1B3B2B] font-medium flex items-center gap-2">
-                      <Star className="h-3.5 w-3.5 stroke-[1.5]" /> {t('My Reviews')}
-                    </Link>
-                    <Link href="/account?tab=notifications" onClick={() => setMobileMenuOpen(false)} className="py-1.5 text-[11px] text-[#7C7467] hover:text-[#1B3B2B] font-medium flex items-center gap-2">
-                      <Bell className="h-3.5 w-3.5 stroke-[1.5]" /> {t('Notifications')}
-                    </Link>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-3 p-3 rounded-xl bg-[#244B35]/6">
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white"
+                      style={{ background: 'linear-gradient(135deg, #244B35, #557A46)' }}>
+                      {user?.name?.[0]?.toUpperCase()}
+                    </div>
+                    <span className="text-sm font-semibold text-[#244B35]">{user?.name}</span>
                   </div>
-                  <div className="pt-3 border-t border-[#EAE3D2]/40 mt-2">
-                    <button 
-                      onClick={() => { logout(); setMobileMenuOpen(false); }} 
-                      className="w-full py-2 bg-red-50 text-red-700 text-center rounded text-[11px] uppercase tracking-wider font-semibold cursor-pointer border border-red-100"
-                    >
-                      {t('Sign Out')}
-                    </button>
-                  </div>
-                </>
+                  <button onClick={() => { logout(); setMobileMenuOpen(false); }}
+                    className="w-full py-2.5 bg-red-50 text-red-700 text-[12px] font-bold uppercase tracking-wider rounded-xl border border-red-100">
+                    {t('Sign Out')}
+                  </button>
+                </div>
               ) : (
-                <Link 
-                  href="/login" 
-                  onClick={() => setMobileMenuOpen(false)} 
-                  className="block text-center w-full py-2 bg-[#1B3B2B] text-white text-[11px] uppercase tracking-wider font-semibold rounded"
-                >
+                <Link href="/login" onClick={() => setMobileMenuOpen(false)}
+                  className="block text-center w-full py-3 btn-primary rounded-xl text-[12px] font-bold shimmer-btn">
                   {t('Sign In')}
                 </Link>
               )}
@@ -273,87 +345,38 @@ export function Header() {
         )}
       </header>
 
-      {/* Mobile primary navigation */}
-      <nav
-        aria-label={t('Mobile primary navigation')}
-        className="fixed inset-x-3 bottom-3 z-[60] grid grid-cols-6 rounded-2xl border border-[#EAE3D2] bg-[#FCFAF7]/95 px-1.5 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_14px_40px_rgba(27,59,43,0.18),0_2px_8px_rgba(200,155,60,0.12)] backdrop-blur-xl lg:hidden"
-      >
-        <Link
-          href="/"
-          aria-current={isHomeActive ? 'page' : undefined}
-          className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[#7C7467] transition-colors hover:bg-[#1B3B2B]/5 hover:text-[#1B3B2B] ${isHomeActive ? 'text-[#1B3B2B]' : ''}`}
-        >
-          <span className={`flex h-8 w-8 items-center justify-center rounded-full transition-all duration-500 ${isHomeActive ? '-translate-y-2 bg-[#1B3B2B] text-[#C89B3C] shadow-[0_8px_16px_rgba(27,59,43,0.22)] ring-4 ring-[#FCFAF7]' : ''}`}>
-            <Compass className="h-4 w-4 stroke-[1.5]" />
-          </span>
-          <span className={`text-[9px] font-semibold uppercase tracking-[0.12em] transition-transform duration-500 ${isHomeActive ? '-translate-y-1' : ''}`}>{t('Home')}</span>
-        </Link>
-        <Link
-          href="/products"
-          aria-current={isShopActive ? 'page' : undefined}
-          className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[#7C7467] transition-colors hover:bg-[#1B3B2B]/5 hover:text-[#1B3B2B] ${isShopActive ? 'text-[#1B3B2B]' : ''}`}
-        >
-          <span className={`flex h-8 w-8 items-center justify-center rounded-full transition-all duration-500 ${isShopActive ? '-translate-y-2 bg-[#1B3B2B] text-[#C89B3C] shadow-[0_8px_16px_rgba(27,59,43,0.22)] ring-4 ring-[#FCFAF7]' : ''}`}>
-            <ShoppingBag className="h-4 w-4 stroke-[1.5]" />
-          </span>
-          <span className={`text-[9px] font-semibold uppercase tracking-[0.12em] transition-transform duration-500 ${isShopActive ? '-translate-y-1' : ''}`}>{t('Shop')}</span>
-        </Link>
-        <Link
-          href="/bespoke"
-          aria-label="Custom Kit"
-          aria-current={isCustomKitActive ? 'page' : undefined}
-          className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[#7C7467] transition-colors hover:bg-[#1B3B2B]/5 hover:text-[#1B3B2B] ${isCustomKitActive ? 'text-[#1B3B2B]' : ''}`}
-        >
-          <span className={`flex h-8 w-8 items-center justify-center rounded-full transition-all duration-500 ${isCustomKitActive ? '-translate-y-2 bg-[#1B3B2B] text-[#C89B3C] shadow-[0_8px_16px_rgba(27,59,43,0.22)] ring-4 ring-[#FCFAF7]' : ''}`}>
-            <Sparkles className="h-4 w-4 stroke-[1.5]" />
-          </span>
-          <span className={`text-[9px] font-semibold uppercase tracking-[0.12em] transition-transform duration-500 ${isCustomKitActive ? '-translate-y-1' : ''}`}>Kit</span>
-        </Link>
-        <Link
-          href={isAuthenticated ? "/account/wishlist" : "/login?redirectTo=/account/wishlist"}
-          aria-current={isWishlistActive ? 'page' : undefined}
-          className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[#7C7467] transition-colors hover:bg-[#1B3B2B]/5 hover:text-[#1B3B2B] ${isWishlistActive ? 'text-[#1B3B2B]' : ''}`}
-        >
-          <span className={`flex h-8 w-8 items-center justify-center rounded-full transition-all duration-500 ${isWishlistActive ? '-translate-y-2 bg-[#1B3B2B] text-[#C89B3C] shadow-[0_8px_16px_rgba(27,59,43,0.22)] ring-4 ring-[#FCFAF7]' : ''}`}>
-            <Heart className="h-4 w-4 stroke-[1.5]" />
-          </span>
-          <span className={`text-[9px] font-semibold uppercase tracking-[0.12em] transition-transform duration-500 ${isWishlistActive ? '-translate-y-1' : ''}`}>{t('Wishlist')}</span>
-        </Link>
-        <Link
-          href={cartHref}
-          onClick={(event) => {
-            if (loading) event.preventDefault();
-          }}
-          aria-current={isCartActive ? 'page' : undefined}
-          aria-disabled={loading}
-          className={`relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[#7C7467] transition-colors duration-300 hover:bg-[#1B3B2B]/5 hover:text-[#1B3B2B] ${isCartActive ? 'text-[#1B3B2B]' : ''}`}
-        >
-          <span className={`relative flex h-8 w-8 items-center justify-center rounded-full transition-all duration-500 ease-out ${isCartActive ? '-translate-y-2 bg-[#1B3B2B] text-[#C89B3C] shadow-[0_8px_16px_rgba(27,59,43,0.28)] ring-4 ring-[#FCFAF7]' : ''}`}>
-            <ShoppingBag className="h-4 w-4 stroke-[1.5]" />
-            {cartItemCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C89B3C] px-1 text-[8px] font-bold leading-none text-[#1B3B2B] shadow-sm transition-all duration-500">
-                {cartItemCount > 99 ? '99+' : cartItemCount}
-              </span>
-            )}
-          </span>
-          <span className={`text-[9px] font-semibold uppercase tracking-[0.12em] transition-transform duration-500 ${isCartActive ? '-translate-y-1' : ''}`}>{t('Cart')}</span>
-        </Link>
-        <Link
-          href={loading ? '#' : isAuthenticated ? "/account" : "/login?redirectTo=/account"}
-          onClick={(event) => {
-            if (loading) {
-              event.preventDefault();
-            }
-          }}
-          aria-current={isAccountActive ? 'page' : undefined}
-          aria-disabled={loading}
-          className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[#7C7467] transition-colors hover:bg-[#1B3B2B]/5 hover:text-[#1B3B2B] ${isAccountActive ? 'text-[#1B3B2B]' : ''}`}
-        >
-          <span className={`flex h-8 w-8 items-center justify-center rounded-full transition-all duration-500 ${isAccountActive ? '-translate-y-2 bg-[#1B3B2B] text-[#C89B3C] shadow-[0_8px_16px_rgba(27,59,43,0.22)] ring-4 ring-[#FCFAF7]' : ''}`}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <User className="h-4 w-4 stroke-[1.5]" />}
-          </span>
-          <span className={`text-[9px] font-semibold uppercase tracking-[0.12em] transition-transform duration-500 ${isAccountActive ? '-translate-y-1' : ''}`}>{t('Account')}</span>
-        </Link>
+      {/* ── Mobile bottom navigation ── */}
+      <nav aria-label="Mobile navigation"
+        className="fixed inset-x-3 bottom-3 z-[60] grid grid-cols-6 rounded-3xl px-1.5 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] lg:hidden glass shadow-premium border border-white/50"
+        style={{ background: 'rgba(248, 245, 236, 0.92)' }}>
+        {[
+          { href: '/', label: t('Home'), icon: Compass, active: isHomeActive },
+          { href: '/products', label: t('Shop'), icon: ShoppingBag, active: isShopActive },
+          { href: '/bespoke', label: 'Kit', icon: Sparkles, active: isKitActive },
+          { href: isAuthenticated ? '/account/wishlist' : '/login?redirectTo=/account/wishlist', label: t('Save'), icon: Heart, active: isWishActive },
+          { href: cartHref, label: t('Cart'), icon: ShoppingBag, active: isCartActive, badge: cartItemCount },
+          { href: loading ? '#' : isAuthenticated ? '/account' : '/login?redirectTo=/account', label: t('Me'), icon: loading ? Loader2 : User, active: isAccActive },
+        ].map(({ href, label, icon: Icon, active, badge }) => (
+          <Link key={href + label} href={href} aria-current={active ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 min-h-12 rounded-2xl transition-all ${
+              active ? 'text-[#244B35]' : 'text-[#6B6F66] hover:text-[#244B35]'
+            }`}>
+            <span className={`relative flex h-8 w-8 items-center justify-center rounded-full transition-all duration-500 ${
+              active ? '-translate-y-2 shadow-green-glow ring-4 ring-[#FDFBF6]' : ''
+            }`} style={active ? { background: 'linear-gradient(135deg, #244B35, #3D7A56)' } : {}}>
+              <Icon className={`h-4 w-4 stroke-[1.5] ${active ? 'text-[#D69A38]' : ''}`} />
+              {badge !== undefined && badge > 0 && !active && (
+                <span className="absolute -top-1 -right-1 h-4 min-w-4 px-0.5 rounded-full text-[8px] font-bold flex items-center justify-center leading-none"
+                  style={{ background: 'linear-gradient(135deg, #C8882A, #D69A38)', color: '#fff' }}>
+                  {badge > 9 ? '9+' : badge}
+                </span>
+              )}
+            </span>
+            <span className={`text-[9px] font-semibold uppercase tracking-[0.1em] transition-all duration-500 ${active ? '-translate-y-1' : ''}`}>
+              {label}
+            </span>
+          </Link>
+        ))}
       </nav>
     </>
   );

@@ -8,7 +8,7 @@ import {
 } from "@/types/checkout";
 
 const API = axios.create({
-  baseURL: `${process.env.NEXT_PUBLIC_BACKEND_URL}/api` || "http://localhost:4000/api",
+  baseURL: `${process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000"}/api`,
   withCredentials: true,
 });
 
@@ -28,7 +28,8 @@ export const paymentService = {
   },
 
   failPayment: async (orderId: string, errorDetails?: any): Promise<any> => {
-    const response = await API.post(`/payments/${orderId}/fail`, { errorDetails });
+    const reason = typeof errorDetails?.reason === "string" ? errorDetails.reason : "failed";
+    const response = await API.post(`/payments/${orderId}/fail`, { reason });
     return response.data;
   },
 

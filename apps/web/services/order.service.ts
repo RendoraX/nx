@@ -2,7 +2,7 @@
 import api from "@/lib/axios";
 import { CreateOrderPayload, OrderResponse } from "@/types/checkout";
 
-const BASE_URL = process.env.NEXT_PUBLIC_BACKEND_URL as string
+const BASE_URL = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000")
 export const orderService = {
   createOrder: async (payload: CreateOrderPayload): Promise<OrderResponse> => {
     const response = await api.post<OrderResponse>(`${BASE_URL}/api/orders`, payload);

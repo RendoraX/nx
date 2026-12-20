@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -30,8 +30,11 @@ import { useOrders } from '@/hooks/secure_hook/useOrder';
 import { usePayment } from '@/hooks/secure_hook/usePayment';
 import AddressFormDialog from '@/components/account/address/AddressFormDialouge';
 import CheckoutButton from '@/components/account/checkout/checkoutButton';
+import CouponBox, { AppliedCoupon } from '@/components/account/checkout/CouponBox';
 import { Address } from '@/types/checkout';
 import { paymentService } from '@/services/payment.service';
+import { CheckoutPageSkeleton } from '@/components/ui/Skeleton';
+import { AnimatedBackground } from '@/components/ui/AnimatedBackground';
 
 const SHIPPING_THRESHOLD = 500;
 
@@ -48,6 +51,10 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'online'>('online');
   const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
+
+  // Guard against double-submissions (double-click, React StrictMode double-invoke, etc.)
+  const isSubmittingRef = useRef(false);
 
   const items = cart?.items || [];
 
@@ -79,92 +86,97 @@ export default function CheckoutPage() {
 
   // Calculations derived directly from shared context
   const subtotal = cart?.subtotal || items.reduce((acc, item) => acc + (item.variant?.price || 0) * item.quantity, 0);
-  const shipping = subtotal >= SHIPPING_THRESHOLD || items.length === 0 ? 0 : 40;
-  const grandTotal = subtotal + shipping;
+  // Preview only — the server recalculates prices, discount and shipping when the order is placed.
+  const discount = Math.min(coupon?.discount ?? 0, subtotal);
+  const shipping = subtotal - discount >= SHIPPING_THRESHOLD || items.length === 0 ? 0 : 40;
+  const grandTotal = subtotal - discount + shipping;
 
   const selectedAddress = addresses.find((a: Address) => (a.id || a._id) === selectedAddressId);
-const handlePlaceOrder = async () => {
-  // 1. Validation
+const handlePlaceOrder = useCallback(async () => {
+  // ── Double-submit guard: ignore rapid repeat clicks ──
+  if (isSubmittingRef.current) return;
+
+  // ── Validation ──
   if (!selectedAddressId) {
     setCheckoutError(t('Please select a delivery address.'));
     return;
   }
 
-  try {
-    setCheckoutError(null);
-    console.log("🚀 [1/5] Starting Checkout Process...");
-    console.log("📍 Selected Address ID:", selectedAddressId);
-    console.log("💳 Payment Method:", paymentMethod);
-    console.log("💰 Grand Total:", grandTotal);
+  isSubmittingRef.current = true;
+  setCheckoutError(null);
 
-    // 2. Create Order in DB
-    console.log("⏳ [2/5] Calling createOrder DB mutation...");
+  try {
+    // ── Step 1: Create order on the server.
+    // The server re-prices the cart, validates the coupon and locks stock.
     const createdOrder = await createOrder({
       addressId: selectedAddressId,
       paymentMethod: paymentMethod === 'cod' ? 'COD' : 'ONLINE',
+      couponCode: coupon?.code,
     });
 
-    console.log("📦 Raw Created Order Response:", JSON.stringify(createdOrder, null, 2));
-
-    // Safely resolve the DB Primary Key
-    const orderRef = createdOrder?.order?.id || (createdOrder as any)?.id || createdOrder?.orderId;
-    console.log("🔑 Resolved Internal DB Order Ref (Foreign Key):", orderRef);
+    // Safely resolve the backend-assigned order ID
+    const orderRef =
+      createdOrder?.order?.id ||
+      (createdOrder as any)?.id ||
+      createdOrder?.orderId;
 
     if (!orderRef) {
-      console.error("❌ CRITICAL: Order creation succeeded but no valid ID was resolved!");
-      throw new Error("Order creation succeeded, but no valid DB Order ID was returned.");
+      throw new Error('Order was created, but no valid Order ID was returned from the server.');
     }
 
-    // COD FLOW
+    // ── Step 2a: COD — clear cart then navigate to success ──
     if (paymentMethod === 'cod') {
-      console.log("✅ COD selected. Redirecting to success page with orderRef:", orderRef);
-      await clearCart();
+      // Clear cart after a confirmed order ID; never before.
+      try { await clearCart(); } catch (_) { /* non-fatal — cart will expire server-side */ }
       router.push(`/account/cart/checkout/success?orderId=${orderRef}`);
       return;
     }
 
-    // 3. Create Payment Order (Razorpay)
-    console.log("⏳ [3/5] Requesting Razorpay Payment Order from backend for DB Order:", orderRef);
-
-
-
-
-    // 4. Trigger Razorpay Payment Modal
+    // ── Step 2b: Online payment via Razorpay ──
+    // startPayment creates the Razorpay order, opens the modal, and verifies on success.
     await startPayment({
       orderId: orderRef,
       amount: grandTotal,
       prefill: {
-        name: selectedAddress?.fullName || "",
-        contact: selectedAddress?.phone || "",
+        name: selectedAddress?.fullName || '',
+        contact: selectedAddress?.phone || '',
       },
-      onSuccess: (verifyResponse) => {
-        console.log("🎉 [5/5] Payment Successful! Verification response:", verifyResponse);
+      onSuccess: async () => {
+        // Payment verified by the server via webhook; clear cart and go to success.
+        try { await clearCart(); } catch (_) { /* non-fatal */ }
         router.push(`/account/cart/checkout/success?orderId=${orderRef}`);
       },
       onFailure: (err: any) => {
-        console.error("❌ Payment Failed or Cancelled:", err);
-        const failureMessage = err?.message || "Payment was cancelled or failed.";
+        // Payment cancelled or failed — stay on checkout, preserve cart.
+        const failureMessage = err?.message || 'Payment was cancelled or failed. Please try again.';
         setCheckoutError(failureMessage);
+        isSubmittingRef.current = false;
       },
     });
 
   } catch (err: any) {
-    console.error("💥 Checkout Flow Exception Caught:", err);
-    const errorMessage = err?.response?.data?.message || err?.message || "An unexpected error occurred during checkout processing.";
+    const errorMessage =
+      err?.response?.data?.message ||
+      err?.message ||
+      'An unexpected error occurred. Please try again.';
+    // Invalid or expired coupon — remove it so the customer can retry cleanly.
+    if (/coupon/i.test(errorMessage)) setCoupon(null);
     setCheckoutError(errorMessage);
+    isSubmittingRef.current = false;
   }
-};
+}, [
+  selectedAddressId, paymentMethod, coupon, grandTotal, selectedAddress,
+  createOrder, startPayment, clearCart, router, t,
+]);
   const isSubmittingOrder = isOrderLoading || isPaymentLoading;
   const activeError = cartError || checkoutError || orderHookError || paymentHookError;
 
   // Loading Skeleton State
   if (cartLoading) {
     return (
-      <div className="min-h-screen bg-[#FDFCFB] flex items-center justify-center p-4">
-        <div className="space-y-4 text-center">
-          <div className="w-10 h-10 border-2 border-[#C89B3C] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs font-mono tracking-widest text-[#1B3B2B] uppercase">{t('Preparing checkout...')}</p>
-        </div>
+      <div className="min-h-screen bg-[#FDFCFB]">
+        <div className="border-b border-[#EAE3D2] h-16" />
+        <CheckoutPageSkeleton />
       </div>
     );
   }
@@ -289,7 +301,7 @@ const handlePlaceOrder = async () => {
                           </div>
 
                           <p className="text-[11px] text-[#7C7467] leading-relaxed line-clamp-2">
-                            {address.line1}{address.line2 ? `, ${address.line2}` : ''}, {address.city}, {address.state} - <span className="font-mono">{address.postalCode}</span>
+                            {[address.line1, address.line2, address.city, address.state].filter(Boolean).join(', ')} – <span className="font-mono">{address.postalCode}</span>
                           </p>
 
                           <p className="text-[10px] font-mono text-[#7C7467] flex items-center gap-1 pt-0.5">
@@ -454,9 +466,11 @@ const handlePlaceOrder = async () => {
                 <div className="bg-[#FCFAF7]/5 border border-[#FCFAF7]/10 p-3 rounded-xl text-xs space-y-1">
                   <span className="text-[9px] font-mono uppercase text-[#C89B3C] tracking-wider block">{t('Delivering to')}</span>
                   <p className="font-serif text-[#FCFAF7] truncate">{selectedAddress.fullName}</p>
-                  <p className="text-[10.5px] text-[#FCFAF7]/70 truncate">{selectedAddress.line1}, {selectedAddress.city}</p>
+                  <p className="text-[10.5px] text-[#FCFAF7]/70 truncate">{[selectedAddress.line1, selectedAddress.city].filter(Boolean).join(', ')}</p>
                 </div>
               )}
+
+              <CouponBox applied={coupon} onApplied={setCoupon} disabled={isSubmittingOrder} t={t} />
 
               {/* Price Table */}
               <div className="space-y-2.5 text-xs">
@@ -464,6 +478,13 @@ const handlePlaceOrder = async () => {
                   <span className="font-serif italic">{t('Subtotal')}</span>
                   <span className="font-mono">₹{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                 </div>
+
+                {discount > 0 && (
+                  <div className="flex justify-between items-center text-[#C89B3C]">
+                    <span className="font-serif italic">{t('Discount')} ({coupon?.code})</span>
+                    <span className="font-mono">−₹{discount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                  </div>
+                )}
 
                 <div className="flex justify-between items-center text-[#FCFAF7]/80">
                   <span className="font-serif italic">{t('Shipping')}</span>

@@ -18,7 +18,8 @@ class ProductService {
       params.append('status', filters.statusFilter);
     }
 
-    const response = await api.get(`/api/products` , {withCredentials : true});
+    // Admin listing includes drafts/archived products and live stock per variant.
+    const response = await api.get(`/api/admin/products?limit=200&${params.toString()}`);
 
     return response.data.products;
   }
@@ -84,38 +85,45 @@ class ProductService {
   /**
    * Patch and modify parameters of an active infrastructure catalog branch node
    */
-  async updateProduct(id: string, data: Partial<Product>): Promise<Product> {
-    const formData = new FormData();
-    formData.append('payload', JSON.stringify({
+  async updateProduct(id: string, data: Partial<Product> & { deletedVariantIds?: string[] }, original?: Product | null): Promise<Product> {
+    // 1. Fields + variants (JSON). Prices and stock are validated again by the API.
+    const response = await api.put(`/api/admin/products/${id}`, {
       name: data.name,
-      slug: data.slug,
       description: data.description,
-      price: data.price,
-      comparePrice: data.comparePrice,
+      price: Number(data.price ?? 0),
+      comparePrice: data.comparePrice ? Number(data.comparePrice) : null,
       sku: data.sku,
       categoryId: data.categoryId,
-      isActive: data.isActive,
-      status: data.status,
-      metaTitle: data.metaTitle,
-      metaDescription: data.metaDescription,
-      hasVariants: data.hasVariants,
-      variants: data.variants || [],
-      tags: data.tags || []
-    }));
+      isActive: Boolean(data.isActive),
+      variants: (data.variants ?? []).map((v: any) => ({
+        id: v.id,
+        sku: v.sku,
+        sizeValue: v.sizeValue,
+        sizeUnit: v.sizeUnit,
+        size: v.sizeValue ? undefined : v.size,
+        price: Number(v.price ?? 0),
+        stock: Number(v.stock ?? 0),
+      })),
+      deletedVariantIds: data.deletedVariantIds ?? [],
+    });
+    let product = response.data.product;
 
-    if (data.images) {
-      data.images.forEach((img, idx) => {
-        if (img.url || img.file) {
-          formData.append(`image_file_${idx}`, img.file as any || img.url);
-        } else {
-          formData.append(`image_url_${idx}`, JSON.stringify(img));
-        }
-      });
+    // 2. Images removed in the form.
+    const keptIds = new Set((data.images ?? []).map((i) => i.id).filter(Boolean));
+    for (const img of original?.images ?? []) {
+      if (img.id && !keptIds.has(img.id)) {
+        product = (await api.delete(`/api/admin/products/${id}/images/${img.id}`)).data.product;
+      }
     }
-    
-    const response = await api.put(`/api/products/${id}` , {data})
 
-    return response.data;
+    // 3. New image files.
+    const files = (data.images ?? []).filter((i) => i.file && !i.id).map((i) => i.file as File);
+    if (files.length) {
+      const fd = new FormData();
+      files.forEach((f) => fd.append('images', f));
+      product = (await api.post(`/api/admin/products/${id}/images`, fd)).data.product;
+    }
+    return product;
   }
 
   /**

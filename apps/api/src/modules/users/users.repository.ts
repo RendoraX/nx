@@ -20,14 +20,20 @@ export async function getUserSummary(){
 
 //admin use only
 export async function getAllUsers() {
+    // Never return password hashes or reset/verification tokens to the dashboard.
     return await prisma.user.findMany({
-        include : {
-            cart : {
-                include : {
-                    items : true
-                }
-            }
-        }
+        select : {
+            id : true,
+            name : true,
+            email : true,
+            phone : true,
+            role : true,
+            isVerified : true,
+            createdAt : true,
+            cart : { select : { id : true, items : { select : { id : true, quantity : true, variantId : true } } } },
+            _count : { select : { orders : true } }
+        },
+        orderBy : { createdAt : "desc" }
     });
 };
 
@@ -43,10 +49,11 @@ export async function getAddressesByUserId(userId : string){
 };
 
 export async function findAddressByIdAndUser(addressId : string , userId : string) {
-  return await prisma.address.findUnique({
+  return await prisma.address.findFirst({
     where : {
       userId,
-      id : addressId
+      id : addressId,
+      isDeleted : false
     }
   })
 }
@@ -69,15 +76,20 @@ export async function createAddressById(payload : createAddressDTO) {
 
 export async function deleteAddressById(payload: deleteAddressDTO) {
   return prisma.$transaction(async (tx) => {
-    // Soft delete
-    await tx.address.update({
+    // Soft delete — scoped to the owner so one customer can never delete another's address.
+    const deleted = await tx.address.updateMany({
       where: {
         id: payload.id,
+        userId: payload.userId,
+        isDeleted: false,
       },
       data: {
         isDeleted: true,
       },
     });
+    if (deleted.count !== 1) {
+      throw new Error("Address not found");
+    }
 
     // Remove default from all active addresses
     await tx.address.updateMany({

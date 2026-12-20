@@ -69,6 +69,8 @@ export interface Product {
   purityBadge?: string;
   deliveryBadge?: string;
   discount?: string;
+  hindiName?: string;
+  sanskritName?: string;
 }
 
 /**

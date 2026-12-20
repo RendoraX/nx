@@ -105,6 +105,7 @@ export default function AccountPage() {
 
   // Password Reset Modal State
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isSubmittingPassword, setIsSubmittingPassword] = useState(false);
@@ -143,12 +144,13 @@ export default function AccountPage() {
 
     try {
       setIsSubmittingPassword(true);
-      const res = await AuthService.updatePassword({ password });
+      const res = await AuthService.updatePassword({ currentPassword, password });
       if (res.data.success) {
         setPasswordSuccess(true);
         setTimeout(() => {
           setIsPasswordModalOpen(false);
           setPasswordSuccess(false);
+          setCurrentPassword('');
           setPassword('');
           setConfirmPassword('');
         }, 2000);
@@ -428,6 +430,15 @@ export default function AccountPage() {
                     <span>{passwordError}</span>
                   </div>
                 )}
+
+                <PasswordInput
+                  label="Current Password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Your current password"
+                  disabled={isSubmittingPassword}
+                  required
+                />
 
                 <PasswordInput
                   label="New Password"

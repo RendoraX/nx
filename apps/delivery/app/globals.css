@@ -1,26 +1,48 @@
 @import "tailwindcss";
 
+/* ── Delivery app brand tokens (FoodRush-style: crimson + navy + slate) ── */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --dp-crimson:  #802641;
+  --dp-navy:     #2a3b56;
+  --dp-slate:    #8b95a2;
+  --dp-offwhite: #f4f4f4;
+  --dp-white:    #ffffff;
+  --dp-ink:      #1a1a2e;
+  --dp-muted:    #6b7280;
+  --dp-success:  #16a34a;
+  --dp-danger:   #dc2626;
+  --dp-warn:     #d97706;
+  --dp-gold:     #c89b3c;
+  --background:  var(--dp-offwhite);
+  --foreground:  var(--dp-ink);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-crimson:  var(--dp-crimson);
+  --color-navy:     var(--dp-navy);
+  --color-slate:    var(--dp-slate);
+  --color-offwhite: var(--dp-offwhite);
+  --color-muted:    var(--dp-muted);
+  --color-success:  var(--dp-success);
+  --color-danger:   var(--dp-danger);
+  --color-warn:     var(--dp-warn);
+  /* keep old aliases so existing pages still compile */
+  --color-forest:   var(--dp-navy);
+  --color-green:    var(--dp-success);
+  --color-gold:     var(--dp-gold);
+  --color-sand:     #e5e7eb;
+  --color-cream:    var(--dp-offwhite);
+  --color-ink:      var(--dp-ink);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+* { box-sizing: border-box; }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "SF Pro Text", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
+
+/* smooth tap on mobile */
+button, a { -webkit-tap-highlight-color: transparent; }

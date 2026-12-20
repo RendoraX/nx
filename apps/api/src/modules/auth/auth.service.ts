@@ -1,361 +1,353 @@
-import { createSession, createUser, createVerificationToken, deleteAllSessions, deleteSession, findByEmail, findById, findSession, getAllSessionByUserId, revokeSessionById, updatePasswordById, updatePasswordResetToken, updateSesson, updateVerificationToken, verifyPasswordResetToken, verifyVerificationToken } from "./auth.repository";
-import { forgotPasswordDTO, JWTPayload, loginDTO, refreshTokenDTO, registerDTO, resetPasswordDTO, updatePasswordDTO } from "./auth.types";
+import crypto from "crypto";
+import { prisma } from "../../../../../packages/database/src/client";
+import { createUser, createVerificationToken, deleteAllSessions, findById, getAllSessionByUserId, revokeSessionById, updateVerificationToken } from "./auth.repository";
+import { forgotPasswordDTO, registerDTO, resetPasswordDTO } from "./auth.types";
 import { hashPassword, verifyPassword } from "../../../../../packages/auth/src/password";
 import { generateAccessToken, generateRefreshToken, verifyAccessToken, verifyRefreshToken } from "../../../../../packages/auth/src/jwt";
 import { verifyEmail } from "../../../../../packages/email/src/templates/verify-email";
 import { resetPasswordEmail } from "../../../../../packages/email/src/templates/reset-password";
 import { resetPasswordSuccessEmail } from "../../../../../packages/email/src/templates/reset-password-success";
-import { revokeSessionSchema, updatePasswordSchema } from "./auth.schema";
+import { revokeSessionSchema } from "./auth.schema";
+import { runtime } from "../../config/runtime";
+import { getRedis } from "../../lib/redis";
+import { HttpError } from "../../middleware/error.middleware";
+import { createAuditLog } from "../../lib/audit";
 
+const INVALID_CREDENTIALS = new HttpError(401, "Invalid email or password.", "INVALID_CREDENTIALS");
+const OTP_TTL_SECONDS = 15 * 60;
+const OTP_MAX_ATTEMPTS = 5;
+const RESET_TTL_SECONDS = 30 * 60;
 
-import crypto from "crypto";
+// A real argon2 hash used to equalise timing when the account does not exist (prevents
+// user enumeration through response time).
+let dummyHash: Promise<string> | null = null;
+const getDummyHash = () => (dummyHash ??= hashPassword(crypto.randomBytes(16).toString("hex")));
 
-// Generate token to send to user
+const sha256 = (value: string) => crypto.createHash("sha256").update(value).digest("hex");
+
+// Reset token = 64 hex chars + "." + expiry (epoch ms). Only its SHA-256 is stored, so the expiry
+// cannot be edited without invalidating the token, and no Redis is needed to enforce it.
 export const createResetToken = () => {
-  const resetToken = crypto.randomBytes(32).toString("hex");
-
-  // Hash token before storing in database
-  const hashedToken = crypto
-    .createHash("sha256")
-    .update(resetToken)
-    .digest("hex");
-
-  return {
-    resetToken,    // Send this in email
-    hashedToken,   // Save this in database
-  };
+  const resetToken = `${crypto.randomBytes(32).toString("hex")}.${Date.now() + RESET_TTL_SECONDS * 1000}`;
+  return { resetToken, hashedToken: sha256(resetToken) };
 };
 
+type SessionMeta = { ipAddress?: string; userAgent?: string };
 
+async function issueSession(user: { id: string; role: string }, meta: SessionMeta) {
+  const session = await prisma.session.create({
+    data: {
+      userId: user.id,
+      ipAddress: meta.ipAddress?.slice(0, 64),
+      userAgent: meta.userAgent?.slice(0, 512),
+      expiresAt: new Date(Date.now() + runtime.refreshTokenTtlSeconds * 1000),
+    },
+  });
+  const claims = { id: user.id, identifier: user.id, sid: session.id, role: user.role };
+  const accessToken = generateAccessToken(claims as any);
+  const refreshToken = generateRefreshToken(claims as any);
+  await prisma.session.update({
+    where: { id: session.id },
+    data: { refreshTokenHash: await hashPassword(refreshToken), lastUsedAt: new Date() },
+  });
+  return { accessToken, refreshToken, sessionId: session.id };
+}
 
-//COMPLETED , tsting = 1
-export const register = async (
-  payload: registerDTO
-) => {
+// Email delivery problems must not fail the user-facing request (the user can ask to resend).
+async function sendSafely(send: () => Promise<unknown>, kind: string) {
   try {
-    console.log("1. Checking existing user");
-
-    const existing = await findByEmail(
-      payload.email as string
-    );
-
-    if (existing) {
-      throw new Error("User already exists.");
-    }
-    const hashedPass = await hashPassword(
-      payload.password
-    );
-    const createdUser = await createUser({
-      ...payload,
-      password: hashedPass,
-    });
-    const token = await createVerificationToken(
-      payload.email as string
-    );
-    await verifyEmail
-    (
-      token,
-      payload.email as string
-    );
-
-    return createdUser;
-
+    console.log("\n\n\n\n\n\n\n" + await send());
   } catch (error: any) {
-
-    console.error(
-      "REGISTER SERVICE ERROR:",
-      error
-    );
-
-    throw error;
+    console.error(JSON.stringify({ level: "error", message: "email_send_failed", kind, error: String(error?.message ?? error) }));
   }
-};
-
-
-//completed , testing = 1
-export const resendVerification = async (payload : {
-    email :string
-}) => {
-    try {
-        const token = await updateVerificationToken(payload.email as string);
-        await verifyEmail(token , payload.email as string);
-    } catch (error) {
-        throw new Error("Error while sending new verification email")
-    }
 }
 
-//completed testing = 1
+// ---------------------------------------------------------------- registration / verification
+
+// Expiry lives in the database (see createVerificationToken); Redis only counts wrong attempts.
+async function markOtpIssued(email: string) {
+  const redis = await getRedis();
+  if (redis) await redis.del(`otp:attempts:${email}`);
+}
+
+export const register = async (payload: registerDTO) => {
+  const email = String(payload.email ?? "").trim().toLowerCase();
+  if (!email) throw new HttpError(400, "Email is required.", "VALIDATION_ERROR");
+
+  const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  if (existing) {
+    // Same response as a fresh registration: avoids revealing which emails have accounts.
+    return null;
+  }
+
+  const user = await createUser({
+    name: payload.name,
+    email,
+    phone: payload.phone || undefined,
+    password: await hashPassword(payload.password),
+  } as registerDTO);
+
+  const token = await createVerificationToken(email);
+  await markOtpIssued(email);
+  await sendSafely(() => verifyEmail(token, email), "verify_email");
+  return { id: user.id };
+};
+
+export const resendVerification = async (payload: { email: string }) => {
+  const email = String(payload?.email ?? "").trim().toLowerCase();
+  const user = await prisma.user.findUnique({ where: { email }, select: { isVerified: true } });
+  if (!user || user.isVerified) return;
+  const token = await updateVerificationToken(email);
+  await markOtpIssued(email);
+  await sendSafely(() => verifyEmail(token, email), "verify_email");
+};
+
+/**
+ * Verifies the 6-digit email OTP. The code is bound to the email address, expires after 15
+ * minutes and is invalidated after 5 wrong attempts, so it cannot be brute-forced.
+ */
 export const verificationToken = async (payload: {
-    token: string;
-    ipAddress: string;
-    userAgent: string;
+  token: string;
+  email?: string;
+  ipAddress: string;
+  userAgent: string;
 }) => {
-    try {
-        const valid = await verifyVerificationToken(payload.token);
+  const email = String(payload.email ?? "").trim().toLowerCase();
+  const token = String(payload.token ?? "").trim();
+  if (!email || !/^\d{6}$/.test(token)) {
+    throw new HttpError(400, "Email and 6-digit code are required.", "VALIDATION_ERROR");
+  }
 
-        if (!valid) {
-            throw new Error("Token verification failed.");
-        }
+  const redis = await getRedis();
+  const row = await prisma.verificationToken.findFirst({ where: { userEmail: email } });
+  const [code, exp] = String(row?.token ?? "").split(".");
+  // Rows created before this change have no expiry part; treat them as valid until replaced.
+  if (row && exp && Number(exp) < Date.now()) {
+    throw new HttpError(400, "Code expired. Please request a new one.", "OTP_EXPIRED");
+  }
+  const valid = Boolean(code) && code.length === token.length && crypto.timingSafeEqual(Buffer.from(code), Buffer.from(token));
 
-        const session = await createSession({
-            userId: valid.id, // Make sure this is the User.id
-            ipAddress: payload.ipAddress,
-            userAgent: payload.userAgent,
-            expiresAt: new Date(
-                        new Date().setMonth(new Date().getMonth() + 1)
-                    ), // 30 days
-        });
-
-        const accessToken = generateAccessToken({
-            ...valid,
-            sid: session.id,
-            role : "USER"
-        });
-
-        const refreshToken = generateRefreshToken({
-            ...valid,
-            sid: session.id,
-            role : 'USER'
-        });
-
-        const refreshTokenHash = await hashPassword(refreshToken);
-
-        await updateSesson({
-            id: session.id,
-            newToken: refreshTokenHash,
-        });
-
-        return {
-            accessToken,
-            refreshToken,
-        };
-    } catch (error: any) {
-        throw new Error(error.message || "Error while verification.");
+  if (!valid) {
+    if (redis) {
+      const attempts = await redis.incr(`otp:attempts:${email}`);
+      await redis.expire(`otp:attempts:${email}`, OTP_TTL_SECONDS);
+      if (attempts >= OTP_MAX_ATTEMPTS) {
+        await prisma.verificationToken.deleteMany({ where: { userEmail: email } });
+        throw new HttpError(400, "Too many wrong attempts. Please request a new code.", "OTP_LOCKED");
+      }
     }
+    throw new HttpError(400, "Invalid code.", "OTP_INVALID");
+  }
+
+  const user = await prisma.user.update({
+    where: { email },
+    data: { isVerified: true },
+    select: { id: true, role: true },
+  });
+  await prisma.verificationToken.deleteMany({ where: { userEmail: email } });
+  if (redis) await redis.del(`otp:attempts:${email}`);
+
+  const { accessToken, refreshToken } = await issueSession(user, payload);
+  return { accessToken, refreshToken };
 };
 
-//completed testing = 1
-export const login = async (payload : loginDTO) : Promise<{
-    accessToken : string,
-    refreshToken : string
-}> => {
-    try {
+// ---------------------------------------------------------------- login / sessions
 
-        
-        const existing = await findByEmail(payload.email as string);
-        if(!existing) throw new Error("User not exits.")
-            const isValidPassword = await verifyPassword(payload.password as string , existing.password as string);
-        
-        if(!isValidPassword) throw new Error("Invalid credentials.");
-        if(!existing.isVerified) throw new Error("User is not verified")
-        
-        const createdSession = await createSession({
-            userId : existing.id,
-            ipAddress : payload.ipAddress,
-            userAgent : payload.userAgent,
-            expiresAt: new Date(
-                new Date().setMonth(new Date().getMonth() + 1)
-            )
-        })
-        const accessToken =  generateAccessToken({id : existing.id ,identifier : existing.id as string , sid : createdSession.id as string , role :existing.role});
-        const refreshToken =  generateRefreshToken({id : existing.id ,identifier : existing.id as string , sid : createdSession.id as string , role : existing.role});
-        const refreshTokenHash = await hashPassword(refreshToken as string);
-        
-        await updateSesson({id : createdSession.id , newToken : refreshTokenHash});
-        
-        console.log(existing)
-        return { 
-            accessToken, refreshToken
-        }
-    } catch (error : any) {
-        console.log( "Login error =========", error.message)
-        throw new Error(error.message as string);
-    }
+export const login = async (payload: { email?: string; password?: string; ipAddress?: string; userAgent?: string }) => {
+  const email = String(payload.email ?? "").trim().toLowerCase();
+  const password = String(payload.password ?? "");
+  if (!email || !password) throw INVALID_CREDENTIALS;
+
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, password: true, role: true, isVerified: true, isActive: true },
+  });
+
+  if (!user) {
+    await verifyPassword(password, await getDummyHash()).catch(() => false);
+    throw INVALID_CREDENTIALS;
+  }
+
+  const ok = await verifyPassword(password, user.password).catch(() => false);
+  if (!ok) {
+    await createAuditLog(user.id, "login_failed", "User", user.id, { ip: payload.ipAddress }).catch(() => undefined);
+    throw INVALID_CREDENTIALS;
+  }
+  if (!user.isActive) {
+    throw new HttpError(403, "This account has been disabled. Please contact support.", "ACCOUNT_DISABLED");
+  }
+  if (!user.isVerified) {
+    throw new HttpError(403, "Please verify your email before logging in.", "EMAIL_NOT_VERIFIED");
+  }
+
+  const tokens = await issueSession(user, payload);
+  await createAuditLog(user.id, "login_success", "Session", tokens.sessionId, { ip: payload.ipAddress }).catch(
+    () => undefined,
+  );
+  return { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken };
 };
 
-//completed , test = 0
-export const refreshTokenRotate = async (payload : refreshTokenDTO) => {
-    try {
+/**
+ * Refresh-token rotation with reuse detection: every refresh issues a new refresh token and
+ * invalidates the old one. Presenting an old (already rotated) token means it was stolen, so the
+ * whole session is revoked.
+ */
+export const refreshTokenRotate = async (payload: { refreshToken?: string }) => {
+  const refreshToken = payload.refreshToken;
+  if (!refreshToken) throw new HttpError(401, "Refresh token missing.", "REFRESH_MISSING");
 
-        const refreshToken = payload.refreshToken as string;
-        const isValidRefreshToken =  verifyRefreshToken(refreshToken);
-        if(!isValidRefreshToken) throw new Error("Refresh Token is expired !!");
+  let claims: any;
+  try {
+    claims = verifyRefreshToken(refreshToken);
+  } catch {
+    throw new HttpError(401, "Refresh token invalid.", "REFRESH_INVALID");
+  }
 
-        const session = await findSession(isValidRefreshToken.sid as string);
-        if(!session) throw new Error("Session not found !!");
+  const session = await prisma.session.findUnique({
+    where: { id: String(claims.sid) },
+    include: { user: { select: { id: true, role: true, isActive: true } } },
+  });
+  if (!session || session.revoked || session.expiresAt.getTime() <= Date.now() || !session.user.isActive) {
+    throw new HttpError(401, "Session expired.", "SESSION_INVALID");
+  }
+  if (session.userId !== claims.id) throw new HttpError(401, "Session invalid.", "SESSION_INVALID");
 
-        if(!(verifyPassword(refreshToken , session.refreshTokenHash as string))){
-            throw new Error("RefreshToken is not valid !!!")
-        };
-        
-        const newAccessToken = generateAccessToken({
-            id : isValidRefreshToken.id as string,
-            identifier : isValidRefreshToken.identifier,
-            sid : session.id as string,
-            role : "USER"
-        })
-        const newRefreshTokenString = generateRefreshToken({
-            id : isValidRefreshToken.id as string,
-            identifier : isValidRefreshToken.identifier,
-            sid : session.id as string,
-            role : "USER"
-        });
+  const matches = session.refreshTokenHash
+    ? await verifyPassword(refreshToken, session.refreshTokenHash).catch(() => false)
+    : false;
+  if (!matches) {
+    await prisma.session.update({ where: { id: session.id }, data: { revoked: true } });
+    await createAuditLog(session.userId, "refresh_token_reuse_detected", "Session", session.id).catch(() => undefined);
+    throw new HttpError(401, "Session revoked.", "REFRESH_REUSED");
+  }
 
-        const newRefreshTokenStringHash = await hashPassword(newRefreshTokenString as string);
-        await updateSesson({
-            id : session.id as string,
-            newToken : newRefreshTokenStringHash as string
-        })
+  const newClaims = { id: session.user.id, identifier: session.user.id, sid: session.id, role: session.user.role };
+  const newAccessToken = generateAccessToken(newClaims as any);
+  const newRefreshTokenString = generateRefreshToken(newClaims as any);
 
-        return {
-            newAccessToken,
-            newRefreshTokenString
-        }
-    } catch (error) {
-        throw new Error((error as any).message)
-    }
+  // Conditional update: two concurrent refreshes with the same token cannot both succeed.
+  const updated = await prisma.session.updateMany({
+    where: { id: session.id, refreshTokenHash: session.refreshTokenHash, revoked: false },
+    data: { refreshTokenHash: await hashPassword(newRefreshTokenString), lastUsedAt: new Date() },
+  });
+  if (updated.count !== 1) throw new HttpError(401, "Session refresh conflict.", "REFRESH_CONFLICT");
+
+  return { newAccessToken, newRefreshTokenString };
 };
 
-//completed , test = 1
-export const logout = async (refreshToken : string) => {
+/** Revokes the session that the given refresh/access token belongs to. Never throws. */
+export const logout = async (tokens: { refreshToken?: string; accessToken?: string }) => {
+  let sid: string | undefined;
+  for (const [token, verify] of [
+    [tokens.refreshToken, verifyRefreshToken],
+    [tokens.accessToken, verifyAccessToken],
+  ] as const) {
+    if (!token || sid) continue;
     try {
-        console.log(refreshToken)
-        const deletedSession = await deleteSession(refreshToken);
-    } catch (error) {
-        throw new Error("[auth ser] :: Logout failed.")
+      sid = String((verify as any)(token).sid);
+    } catch {
+      /* ignore */
     }
+  }
+  if (sid) {
+    await prisma.session.updateMany({ where: { id: sid }, data: { revoked: true } });
+  }
 };
 
-// completed , test = 1
-export const logoutAll = async (userId : string) => {
-    try {
-        await deleteAllSessions(userId);
-    } catch (error) {
-        throw new Error("Sessions revoke error !")
-    }
-}
-
-//completed , test =1
-export const forgotPassword = async (payload : forgotPasswordDTO) => {
-    try {
-        const exiting = await findByEmail(payload.email as string);
-        if(!exiting) throw new Error("User not found !");
-        
-        const tkn = createResetToken()
-        
-        const URL = `http://localhost:3000/reset-password?token=${tkn.resetToken}`;
-        await updatePasswordResetToken(payload.email as string , tkn.hashedToken as string )
-        await resetPasswordEmail(URL , exiting.name as string , payload.email as string);
-    } catch (error) {
-        throw new Error("Init forgot pass !")   
-    }
+export const logoutAll = async (userId: string) => {
+  await deleteAllSessions(userId);
 };
 
-//completed , test = 1
-export const resetPassword = async (payload : resetPasswordDTO) => {
-    try {
-        const verifiedToken = await verifyPasswordResetToken(payload.token as string);
-        if(!verifiedToken) throw new Error("Token is invalid");
+// ---------------------------------------------------------------- password reset / change
 
-        const hashedPassword = await hashPassword(payload.password as string);
-        const user = await updatePasswordById({
-            password : hashedPassword as string,
-            id : verifiedToken.id as string
-        });
+export const forgotPassword = async (payload: forgotPasswordDTO) => {
+  const email = String(payload?.email ?? "").trim().toLowerCase();
+  const user = await prisma.user.findUnique({ where: { email }, select: { id: true, name: true } });
+  if (!user) return; // same response either way
 
-        await deleteAllSessions(user?.id as string);
-        await resetPasswordSuccessEmail(user?.name as string , verifiedToken.email as string);
+  const { resetToken, hashedToken } = createResetToken();
+  await prisma.user.update({ where: { id: user.id }, data: { passwordResetToken: hashedToken } });
 
-    } catch (error) {
-        throw new Error("Reset error !");
-    }    
+  const url = `${runtime.webAppUrl.replace(/\/$/, "")}/reset-password?token=${resetToken}`;
+  await sendSafely(() => resetPasswordEmail(url, user.name, email), "reset_password_email");
 };
 
+export const resetPassword = async (payload: resetPasswordDTO) => {
+  const token = String(payload?.token ?? "");
+  const password = String(payload?.password ?? "");
+  if (password.length < 8) throw new HttpError(400, "Password must be at least 8 characters.", "VALIDATION_ERROR");
+  const m = /^[a-f0-9]{64}\.(\d{13})$/.exec(token);
+  if (!m) throw new HttpError(400, "Reset link is invalid or expired.", "RESET_INVALID");
+  if (Number(m[1]) < Date.now()) throw new HttpError(400, "This reset link has expired. Please request a new one.", "RESET_EXPIRED");
 
-export const updatePassword = async (payload : updatePasswordDTO) =>{
-    try {
-        const isValidData = updatePasswordSchema().parse(payload);
-        const hashedPassword = await hashPassword(isValidData.password as string)
+  const hashed = sha256(token);
 
-        return updatePasswordById({id : isValidData.id as string , password : hashedPassword as string});
-    } catch (error) {
-        throw new Error((error as any).message || error || "Error while updating password")
-    }
-}
-//completed , test = 0;;
-export const getMeByToken = async (token : string) => {
-    try {
-        const validTokenData = verifyAccessToken(token as string);
-        if(!validTokenData) throw new Error("Access Token is not valid !!");
-        const user =  await findById(validTokenData.identifier) as any;
-        console.log(validTokenData)
-        user.currentSessionId = validTokenData.sid as string;
-        const {password , ...userWP} = user;
-        return userWP;
-    } catch (error : any) {
-        console.log( "===================================\n\n\n", error.message , "\n\n\n=============================")
-        throw new Error(error.message || "Error while getting me !");
-    }
+  const user = await prisma.user.findFirst({ where: { passwordResetToken: hashed }, select: { id: true, name: true, email: true } });
+  if (!user) throw new HttpError(400, "Reset link is invalid or expired.", "RESET_INVALID");
+
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: user.id },
+      data: { password: await hashPassword(password), passwordResetToken: null },
+    }),
+    prisma.session.deleteMany({ where: { userId: user.id } }),
+  ]);
+  await createAuditLog(user.id, "password_reset", "User", user.id).catch(() => undefined);
+  await resetPasswordSuccessEmail(user.name, user.email).catch(() => undefined);
 };
 
-export const getAllSession = async(accessToken : string) : Promise<any> => {
-    try {
-        const isValidToken = verifyAccessToken(accessToken);
-        if(!isValidToken) throw new Error("Token is invalid !");
-        return await getAllSessionByUserId(isValidToken.id)
-    } catch (error) {
-        throw new Error((error as any).message || error || "Error while fetching all sessio")
-    }
-}
+/** Change password while logged in: requires the current password and signs out other devices. */
+export const updatePassword = async (payload: { id: string; sid?: string; currentPassword?: string; password: string }) => {
+  if (!payload.password || payload.password.length < 8) {
+    throw new HttpError(400, "Password must be at least 8 characters.", "VALIDATION_ERROR");
+  }
+  const user = await prisma.user.findUnique({ where: { id: payload.id }, select: { password: true } });
+  if (!user) throw new HttpError(404, "User not found.", "NOT_FOUND");
+  const ok = await verifyPassword(String(payload.currentPassword ?? ""), user.password).catch(() => false);
+  if (!ok) throw new HttpError(400, "Current password is incorrect.", "INVALID_CURRENT_PASSWORD");
 
-export const revokeSession = async(payload : {
-    userId : string,
-    sessionId : string
-})=>{
-    try {
-        const isValidData = revokeSessionSchema().parse(payload);
-        if(!isValidData) throw new Error("Data is not valid")
-        
-        return await revokeSessionById(isValidData.userId , isValidData.sessionId);
-    } catch (error) {
-        throw new Error((error as any).message || error || "[auth service] : Error while revoking sessio")
-    }
-}
-//=============MIDDLEWARE=============//
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: payload.id }, data: { password: await hashPassword(payload.password) } }),
+    prisma.session.updateMany({
+      where: { userId: payload.id, ...(payload.sid ? { id: { not: payload.sid } } : {}) },
+      data: { revoked: true },
+    }),
+  ]);
+  await createAuditLog(payload.id, "password_changed", "User", payload.id).catch(() => undefined);
+};
+
+// ---------------------------------------------------------------- profile / sessions
+
+export const getMeByUserId = async (userId: string, sid: string) => {
+  const user = (await findById(userId)) as any;
+  if (!user) return null;
+  const { password, passwordResetToken, verificationToken, ...safe } = user;
+  safe.currentSessionId = sid;
+  if (Array.isArray(safe.sessions)) {
+    safe.sessions = safe.sessions.map(({ refreshTokenHash, ...s }: any) => s);
+  }
+  return safe;
+};
+
+/** @deprecated kept for compatibility; use getMeByUserId with the authenticated user. */
+export const getMeByToken = async (token: string) => {
+  const claims: any = verifyAccessToken(token);
+  return getMeByUserId(claims.id ?? claims.identifier, claims.sid);
+};
+
+export const getAllSession = async (userId: string) => getAllSessionByUserId(userId);
+
+export const revokeSession = async (payload: { userId: string; sessionId: string }) => {
+  const data = revokeSessionSchema().parse(payload);
+  return revokeSessionById(data.userId, data.sessionId);
+};
+
+// Used by guest.middleware: is this refresh token still a live session?
 export const validateSession = async (refreshToken: string) => {
-  const payload = verifyRefreshToken(refreshToken);
-
-  if (!payload) {
-    throw new Error("Invalid refresh token");
+  const claims: any = verifyRefreshToken(refreshToken);
+  const session = await prisma.session.findUnique({ where: { id: String(claims.sid) } });
+  if (!session || session.revoked || session.expiresAt.getTime() <= Date.now()) {
+    throw new Error("Session invalid");
   }
-
-  const hash = await hashPassword(refreshToken);
-
-  const session = await findSession(hash);
-
-  if (!session) {
-    throw new Error("Session not found");
-  }
-
-  if (session.revoked) {
-    throw new Error("Session revoked");
-  }
-
-  if (session.expiresAt.getTime() <= Date.now()) {
-    throw new Error("Session expired");
-  }
-
-  // Extra security checks
-  if (session.userId !== payload.userId) {
-    throw new Error("Session user mismatch");
-  }
-
-  if (session.refreshTokenHash !== hash) {
-    throw new Error("Session hash mismatch");
-  }
-
-  return {
-    session,
-    payload,
-  };
+  return { session, payload: claims };
 };

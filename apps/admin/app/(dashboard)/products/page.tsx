@@ -34,21 +34,22 @@ export default function ProductsIndexPage() {
       toast.success('Product created successfully');
       setIsCreating(false);
     } catch (error: any) {
-      toast.error(error.message || 'Failed to create product');
+      toast.error(error?.response?.data?.message || error.message || 'Failed to create product');
     }
   };
 
 const handleUpdateSubmit = async (updatedData: any) => {
   if (!editTarget?.id) return;
   try {
-    await updateProduct({ 
-      id: editTarget.id, 
-      data: updatedData
+    await updateProduct({
+      id: editTarget.id,
+      data: updatedData,
+      original: editTarget,
     });
     toast.success('Product updated successfully');
     setEditTarget(null);
   } catch (error: any) {
-    toast.error(error.message || 'Failed to update product');
+    toast.error(error?.response?.data?.message || error.message || 'Failed to update product');
   }
 };
   const handleCancel = () => {

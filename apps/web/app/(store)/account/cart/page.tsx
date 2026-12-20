@@ -21,6 +21,7 @@ import {
   X
 } from 'lucide-react';
 import { useCart } from '@/providers/CartProvider';
+import { AnimatedBackground } from '@/components/ui/AnimatedBackground';
 import { useLanguage } from '@/providers/LanguageProvider';
 
 const SHIPPING_THRESHOLD = 500;

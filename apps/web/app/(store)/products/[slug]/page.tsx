@@ -1,7 +1,7 @@
 // apps/web/app/products/[slug]/page.tsx
 "use client";
 
-import React, { use, useState, useEffect } from "react";
+import React, { use, useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { 
@@ -16,6 +16,9 @@ import { useLanguage } from "@/providers/LanguageProvider";
 import { Product } from "@/types/product";
 import { useWishlist } from "@/hooks/useWishlist";
 import { toast } from "sonner";
+import { AnimatedBackground } from "@/components/ui/AnimatedBackground";
+import { ProductDetailSkeleton } from "@/components/ui/Skeleton";
+import { useClickAnimation } from "@/hooks/useClickAnimation";
 
 interface Variant {
   id: string;
@@ -54,6 +57,13 @@ export default function ProductPage({ params }: ProductPageProps) {
   const [loadingRelated, setLoadingRelated] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState<Variant | null>(null);
   const [addedSuccess, setAddedSuccess] = useState(false);
+
+  // 3D animation refs
+  const { burst, iconAnim } = useClickAnimation();
+  const cartBtnRef  = useRef<HTMLButtonElement>(null);
+  const cartIconRef = useRef<HTMLSpanElement>(null);
+  const wishBtnRef  = useRef<HTMLButtonElement>(null);
+  const wishIconRef = useRef<HTMLSpanElement>(null);
 
   const variants: Variant[] = product?.variants || [];
 
@@ -115,10 +125,21 @@ export default function ProductPage({ params }: ProductPageProps) {
 
   const handleAddToCart = async () => {
     if (!product) return;
+    // 3D effects
+    burst(cartBtnRef.current, 'green', 16);
+    if (cartIconRef.current) iconAnim(cartIconRef.current, 'cart');
+    if (cartBtnRef.current) {
+      cartBtnRef.current.classList.add('pressing');
+      setTimeout(() => cartBtnRef.current?.classList.remove('pressing'), 220);
+    }
     try {
       const targetId = selectedVariant?.id || product.id;
       await addToCart(targetId, quantity);
       setAddedSuccess(true);
+      if (cartBtnRef.current) {
+        cartBtnRef.current.classList.add('glow-burst-green');
+        setTimeout(() => cartBtnRef.current?.classList.remove('glow-burst-green'), 600);
+      }
       setTimeout(() => setAddedSuccess(false), 3000);
     } catch (err) {
       console.error("Failed to add product to cart:", err);
@@ -128,6 +149,13 @@ export default function ProductPage({ params }: ProductPageProps) {
 // Updated Wishlist Handler inside ProductPage component
 const handleAddToWishlist = async () => {
   if (!product?.id) return;
+  // 3D heart animation
+  burst(wishBtnRef.current, 'saffron', 10);
+  if (wishIconRef.current) iconAnim(wishIconRef.current, 'heart');
+  if (wishBtnRef.current) {
+    wishBtnRef.current.classList.add('pressing');
+    setTimeout(() => wishBtnRef.current?.classList.remove('pressing'), 200);
+  }
 
   const currentProductId = product.id;
   const currentVariantId = selectedVariant?.id;
@@ -151,18 +179,7 @@ const handleAddToWishlist = async () => {
   }
 };
   if (loading) {
-    return (
-      <div className="min-h-screen bg-white flex flex-col items-center justify-center space-y-5 px-4">
-        <div className="relative w-16 h-16 flex items-center justify-center">
-          <div className="absolute inset-0 border border-[#C89B3C]/20 rounded-none animate-ping"></div>
-          <div className="absolute inset-0 border-t-2 border-b-2 border-[#1F5E3B] rounded-none animate-spin"></div>
-          <Sparkles className="w-5 h-5 text-[#C89B3C] animate-pulse" />
-        </div>
-        <p className="text-[#7C7467] font-mono tracking-[0.25em] text-[11px] uppercase animate-pulse text-center">
-          Loading product...
-        </p>
-      </div>
-    );
+    return <ProductDetailSkeleton />;
   }
 
   if (error || !product) {
@@ -182,6 +199,7 @@ const handleAddToWishlist = async () => {
 
   return (
     <main className="min-h-screen bg-white text-[#2B2B2B] antialiased selection:bg-[#C89B3C]/30 overflow-x-hidden relative">
+      <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none"><AnimatedBackground variant="light" /></div>
       
       {/* Subtle Background Luxe Backdrop Glow */}
       <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-gradient-to-b from-[#C89B3C]/5 via-[#1F5E3B]/5 to-transparent blur-3xl pointer-events-none -z-10" />
@@ -401,9 +419,10 @@ const handleAddToWishlist = async () => {
             {/* Primary Action Buttons */}
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
               <button
+                ref={cartBtnRef}
                 onClick={handleAddToCart}
                 disabled={!stockConfig.isAvailable || addingToCart}
-                className="flex-1 bg-gradient-to-r from-[#1F5E3B] to-[#154128] text-white font-medium text-xs py-4 px-6 rounded-none transition-all duration-300 shadow-md hover:shadow-lg active:scale-[0.99] flex items-center justify-center space-x-2 disabled:from-zinc-300 disabled:to-zinc-400 disabled:text-zinc-600 disabled:cursor-not-allowed uppercase tracking-[0.2em] font-mono cursor-pointer"
+                className="flex-1 bg-gradient-to-r from-[#1F5E3B] to-[#154128] text-white font-medium text-xs py-4 px-6 rounded-none transition-all duration-300 shadow-md hover:shadow-lg active:scale-[0.99] flex items-center justify-center space-x-2 disabled:from-zinc-300 disabled:to-zinc-400 disabled:text-zinc-600 disabled:cursor-not-allowed uppercase tracking-[0.2em] font-mono cursor-pointer btn-3d btn-3d-green shimmer-btn"
               >
                 {addingToCart ? (
                   <>
@@ -420,7 +439,7 @@ const handleAddToWishlist = async () => {
 
               <div className="flex gap-2.5 shrink-0">
               {/* Wishlist Button */}
-<button
+<button ref={wishBtnRef}
   className={`p-4 rounded-none border transition-all duration-200 cursor-pointer shadow-2xs active:scale-95
     ${
       wishApi.isInWishlist(product.id, selectedVariant?.id)

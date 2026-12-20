@@ -7,8 +7,8 @@ export function useUpdateProduct() {
   const queryClient = useQueryClient();
 
   const { mutateAsync, isPending } = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<Product> }) => 
-      productService.updateProduct(id, data),
+    mutationFn: ({ id, data, original }: { id: string; data: Partial<Product> & { deletedVariantIds?: string[] }; original?: Product | null }) =>
+      productService.updateProduct(id, data, original),
     onSuccess: (_, variables) => {
       // Intelligently clean both the active master collection view and the single node cache simultaneously
       queryClient.invalidateQueries({ queryKey: ['products'] });

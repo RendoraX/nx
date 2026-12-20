@@ -6,10 +6,27 @@ import { setupCache } from "axios-cache-interceptor";
 
 const api = setupCache(
   axios.create({
-    baseURL: process.env.NEXT_PUBLIC_BACKEND_URL as string,
+    baseURL: (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000"),
     withCredentials: true,
-  })
+  }),
+  {
+    // Do not add Cache-Control / Pragma / Expires request headers (they trigger CORS
+    // preflight failures and are not needed: this cache lives in memory in the browser).
+    cacheTakeover: false,
+    ttl: 60 * 1000,
+  }
 );
+
+// Only public catalogue data is cached client-side. Personal data (session, cart, orders,
+// wishlist, addresses) must always be fresh, e.g. right after login/logout.
+const CACHEABLE = [/^\/api\/products(\/|\?|$)/, /^\/api\/cat(\?|$)/];
+api.interceptors.request.use((config) => {
+  const url = config.url ?? "";
+  if (!CACHEABLE.some((re) => re.test(url))) {
+    (config as any).cache = false;
+  }
+  return config;
+});
 
 interface RetryRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;

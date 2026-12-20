@@ -1,8 +1,12 @@
 import Router from 'express'
-import { adminMiddleware } from '../../middleware/admin.middleware';
+import { requireAdmin } from '../../middleware/auth.middleware';
+import { limiters } from '../../middleware/rate-limit.middleware';
 import { bulkUpdateInventoryEndpoint, getAllInventoryEndpoint, getInventoryHistoryEndpoint, getInventorySummaryEndpoint, updateInventoryEndpoint } from './inventory.controller';
 
 const router = Router();
+
+// Every inventory endpoint is admin-only.
+router.use('/admin/inventory', requireAdmin, limiters.admin);
 
 router.get(
     '/admin/inventory',

@@ -1,9 +1,11 @@
 // apps/web/app/account/components/AccountOrdersTab.tsx
 'use client';
+import { CUSTOMER_STATUS_LABEL } from "@/components/account/order/OrderTracker";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
+import { useRealtimeOrders } from '@/hooks/realtime/useRealtimeOrders';
 import Link from 'next/link';
-import { Package, Calendar, Tag, CreditCard, ChevronDown, ChevronRight, ShoppingBag, ArrowUpRight } from 'lucide-react';
+import { Package, Calendar, Tag, CreditCard, ChevronDown, ChevronRight, ShoppingBag, ArrowUpRight, Bell, Wifi, WifiOff } from 'lucide-react';
 
 interface Product {
   id: string;
@@ -48,6 +50,35 @@ interface AccountOrdersTabProps {
 export default function AccountOrdersTab({ orders, isLoading = false, error }: AccountOrdersTabProps) {
   const displayedOrders = Array.isArray(orders) ? orders : [];
   const [openOrderIds, setOpenOrderIds] = useState<string[]>([]);
+  const [newOrderCount, setNewOrderCount] = useState(0);
+  const [recentlyUpdatedIds, setRecentlyUpdatedIds] = useState<Set<string>>(new Set());
+
+  // Real-time order updates via SSE
+  const { isConnected: sseConnected } = useRealtimeOrders({
+    enabled: true,
+    onNewOrder: useCallback((order) => {
+      setNewOrderCount((n) => n + 1);
+      // Highlight the new order briefly
+      setRecentlyUpdatedIds((prev) => new Set([...prev, order.id]));
+      setTimeout(() => {
+        setRecentlyUpdatedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(order.id);
+          return next;
+        });
+      }, 8000);
+    }, []),
+    onOrderUpdated: useCallback((order) => {
+      setRecentlyUpdatedIds((prev) => new Set([...prev, order.id]));
+      setTimeout(() => {
+        setRecentlyUpdatedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(order.id);
+          return next;
+        });
+      }, 5000);
+    }, []),
+  });
 
   useEffect(() => {
     setOpenOrderIds(displayedOrders.length > 0 ? [displayedOrders[0].id] : []);
@@ -58,7 +89,23 @@ export default function AccountOrdersTab({ orders, isLoading = false, error }: A
     return (
       <div className="space-y-8 animate-fade-in text-left">
         {/* Banner Skeleton */}
-        <div className="bg-[#1B3B2B] border border-[#1B3B2B] rounded-xl p-8 flex flex-col sm:flex-row items-center justify-between relative overflow-hidden shadow-sm">
+        {/* Real-time new order notification */}
+      {newOrderCount > 0 && (
+        <div className="flex items-center justify-between gap-3 p-3 bg-[#1F5E3B] text-white rounded-xl text-xs font-semibold animate-fade-in">
+          <div className="flex items-center gap-2">
+            <Bell className="w-4 h-4 text-[#C89B3C]" />
+            <span>{newOrderCount} new order{newOrderCount > 1 ? 's' : ''} received</span>
+          </div>
+          <button
+            onClick={handleDismissNewOrders}
+            className="text-[#C89B3C] text-[10px] uppercase tracking-wider font-bold hover:text-white transition-colors"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <div className="bg-[#1B3B2B] border border-[#1B3B2B] rounded-xl p-8 flex flex-col sm:flex-row items-center justify-between relative overflow-hidden shadow-sm">
           <div className="space-y-3 text-center sm:text-left w-full sm:w-1/2">
             <div className="h-7 w-48 bg-[#FCFAF7]/10 rounded-md animate-pulse"></div>
             <div className="h-3 w-3/4 bg-[#FCFAF7]/10 rounded-md animate-pulse"></div>
@@ -110,6 +157,8 @@ export default function AccountOrdersTab({ orders, isLoading = false, error }: A
     );
   }
 
+  const handleDismissNewOrders = () => setNewOrderCount(0);
+
   const toggleOrder = (orderId: string) => {
     setOpenOrderIds((prev) =>
       prev.includes(orderId) ? prev.filter((id) => id !== orderId) : [...prev, orderId]
@@ -118,11 +167,27 @@ export default function AccountOrdersTab({ orders, isLoading = false, error }: A
 
   // Format Status into readable string
   const formatStatus = (status: string) => {
-    return status.replace(/_/g, ' ');
+    return CUSTOMER_STATUS_LABEL[status] ?? status.replace(/_/g, ' ');
   };
 
   return (
     <div className="space-y-8 animate-fade-in text-left">
+      {/* Real-time new order notification */}
+      {newOrderCount > 0 && (
+        <div className="flex items-center justify-between gap-3 p-3 bg-[#1F5E3B] text-white rounded-xl text-xs font-semibold animate-fade-in">
+          <div className="flex items-center gap-2">
+            <Bell className="w-4 h-4 text-[#C89B3C]" />
+            <span>{newOrderCount} new order{newOrderCount > 1 ? 's' : ''} received</span>
+          </div>
+          <button
+            onClick={handleDismissNewOrders}
+            className="text-[#C89B3C] text-[10px] uppercase tracking-wider font-bold hover:text-white transition-colors"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       <div className="bg-[#1B3B2B] border border-[#1B3B2B] rounded-xl p-8 flex flex-col sm:flex-row items-center justify-between relative overflow-hidden shadow-sm">
         <div className="absolute inset-0 opacity-10 bg-[linear-gradient(to_right,#FCFAF7_1px,transparent_1px),linear-gradient(to_bottom,#FCFAF7_1px,transparent_1px)] bg-[size:4rem_4rem]"></div>
         <div className="relative z-10 space-y-2 text-center sm:text-left">
@@ -136,6 +201,12 @@ export default function AccountOrdersTab({ orders, isLoading = false, error }: A
           <div>
             <span className="text-[10px] uppercase tracking-widest text-[#EAE3D2] block font-mono">Total Orders</span>
             <span className="text-2xl font-bold tracking-tight font-serif">{displayedOrders.length} Orders</span>
+            <span className="flex items-center gap-1 mt-1 text-[9px] font-mono text-[#EAE3D2]/70">
+              {sseConnected
+                ? <><Wifi className="w-3 h-3 text-green-400" /> Live updates</>
+                : <><WifiOff className="w-3 h-3 text-[#EAE3D2]/40" /> Offline</>
+              }
+            </span>
           </div>
         </div>
       </div>
@@ -154,7 +225,14 @@ export default function AccountOrdersTab({ orders, isLoading = false, error }: A
               const totalItems = order.items?.reduce((acc, item) => acc + item.quantity, 0) || 0;
 
               return (
-                <div key={order.id} className="bg-[#FCFAF7] border border-[#EAE3D2] rounded-xl shadow-sm overflow-hidden flex flex-col transition-all hover:border-[#1B3B2B]/20">
+                <div
+                  key={order.id}
+                  className={`bg-[#FCFAF7] rounded-xl shadow-sm overflow-hidden flex flex-col transition-all hover:border-[#1B3B2B]/20 ${
+                    recentlyUpdatedIds.has(order.id)
+                      ? 'border-2 border-[#1F5E3B] shadow-[0_0_0_3px_rgba(31,94,59,0.1)] animate-pulse-once'
+                      : 'border border-[#EAE3D2]'
+                  }`}
+                >
                   
                   {/* Clean Header Row */}
                   <div 

@@ -99,7 +99,7 @@ export function LoginForm() {
           <button
             type="submit"
             disabled={loading}
-            className="group relative w-full h-12 bg-[#1F5E3B] text-[#FAF8F3] font-semibold text-xs uppercase tracking-[0.2em] rounded-lg shadow-sm overflow-hidden transition-all duration-300 hover:bg-[#16442A] disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            className="group relative w-full h-12 bg-[#1F5E3B] text-[#FAF8F3] font-semibold text-xs uppercase tracking-[0.2em] rounded-lg shadow-sm overflow-hidden transition-all duration-300 hover:bg-[#16442A] disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed flex items-center justify-center gap-2 shimmer-btn"
           >
             {loading ? (
               <Loader2 className="w-4 h-4 animate-spin" />

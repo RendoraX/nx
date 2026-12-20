@@ -90,7 +90,12 @@ export async function addItemToCart(userId: string, payload: AddToCartDTO) {
   }
 
   
-  const inventory = await findInventory(product.product.inventoryId as string);
+  if (!product.product?.isActive) {
+    throw new Error("Product is not available");
+  }
+
+  // Stock is tracked per variant.
+  const inventory = await findInventoryByVariantId(data.variantId);
   if (!inventory || inventory.stock < data.quantity) {
     throw new Error("Insufficient stock");
   }

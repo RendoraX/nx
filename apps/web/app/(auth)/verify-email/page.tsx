@@ -88,7 +88,7 @@ function VerifyEmailInner() {
     setMessage('');
 
     try {
-      const res = await AuthService.verifyEmail(fullOtp as string);
+      const res = await AuthService.verifyEmail(fullOtp as string, email || undefined);
       if (res.success) {
         setStatus('success');
         setMessage('Identity confirmed successfully.');

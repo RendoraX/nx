@@ -17,7 +17,6 @@ export const createProductEndpoint = async (req: Request, res: Response) => {
       files,
       images: imageUrls,
     };
-    console.log(payload.variants)
     const product = await createProduct(payload);
 
     return res.status(201).json({
@@ -37,7 +36,8 @@ export const getProductsEndpoint = async (req: Request, res: Response) => {
   try {
     const page = Number(req.query.page ?? 1);
     const limit = Number(req.query.limit ?? 20);
-    const isActive = req.query.isActive === "true" ? true : req.query.isActive === "false" ? false : undefined;
+    // The public catalogue only ever shows published products (admins use /api/admin/products).
+    const isActive = true;
     
 
     const products = await searchProducts({
@@ -46,7 +46,7 @@ export const getProductsEndpoint = async (req: Request, res: Response) => {
       slug: typeof req.query.slug === "string" ? req.query.slug : undefined,
       isActive,
       page: Number.isFinite(page) ? page : 1,
-      limit: Number.isFinite(limit) ? limit : 20,
+      limit: Number.isFinite(limit) ? Math.min(Math.max(1, limit), 100) : 20,
     });
 
     return res.status(200).json({
@@ -63,8 +63,8 @@ export const getProductsEndpoint = async (req: Request, res: Response) => {
 
 export const getProductBySlugEndpoint = async (req: Request, res: Response) => {
   try {
-    console.log("req")
     const product = await getProductBySlug(req.params.slug as string);
+    if (!product.isActive) throw new Error("Product not found");
 
     return res.status(200).json({
       message: "Product fetched successfully",

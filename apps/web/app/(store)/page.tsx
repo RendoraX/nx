@@ -1,584 +1,559 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  Search, 
-  Globe, 
-  ShoppingBag, 
-  Heart, 
-  User, 
-  ChevronRight, 
-  ShieldCheck, 
-  Truck, 
-  Sparkles, 
-  CheckCircle2, 
-  Layers, 
-  FileText, 
-  Package, 
-  HelpCircle, 
-  ArrowRight,
-  Menu,
-  X,
-  Compass,
-  Layers3,
-  Flame,
-  Droplet,
-  BookOpen,
-  Gem,
-  Award,
-  Loader2,
-  AlertCircle
+import {
+  Search, ShoppingBag, ChevronRight, ShieldCheck, Truck,
+  CheckCircle2, FileText, Package, HelpCircle, ArrowRight,
+  Compass, Flame, Droplet, Gem, Award, Loader2, AlertCircle,
+  Leaf, Star, PhoneCall, RefreshCw, Sparkles, ArrowUpRight
 } from "lucide-react";
-
-// --- Custom Data Access Layer Hook ---
 import { useProducts } from "@/hooks/useProduct";
 import Link from "next/link";
 import { useLanguage } from "@/providers/LanguageProvider";
+import { useRouter } from "next/navigation";
+import { AnimatedBackground } from "@/components/ui/AnimatedBackground";
+import { Tilt3D } from "@/components/ui/Tilt3D";
+import { HeroModel3D } from "@/components/ui/HeroModel3D";
+import { ScrollReveal } from "@/components/ui/ScrollReveal";
 
-// --- Types & Interfaces ---
 interface Product {
   id: string;
   name: string;
+  slug?: string;
   hindiName?: string;
   sanskritName?: string;
-  category: {
-    name : string
-  };
+  category: { name: string };
   price: string;
-  badge?: string;
-  images : [{
-    url: string;
-    alt?: string;
-  }];
+  comparePrice?: string;
+  images: [{ url: string; alt?: string }];
   description?: string;
   isActive: boolean;
   createdAt: string | Date;
   updatedAt: string | Date;
-  comparePrice : string
+  rating?: number;
+  reviewsCount?: number;
+  inventory?: { stock: number; reserved?: number };
 }
 
-// --- Rigorous Data Structures directly map from specifications ---
 const PRIMARY_PILLARS = [
-  { id: "ayurveda", title: "Ayurvedic Products", desc: "Time-tested herbal treatments and cold-pressed extractions.", activeColor: "border-[#1F5E3B]" },
-  { id: "religious", title: "Religious Essentials", desc: "Pristine brassware, holy water, and text scriptures.", activeColor: "border-[#C89B3C]" },
-  { id: "custom-kits", title: "Custom Pooja Kits", desc: "Choose the puja items and amounts that you need.", activeColor: "border-[#E6D5B8]" }
+  { id: "ayurveda", icon: Leaf, title: "Ayurvedic Products", desc: "Wild-harvested herbs, ancient formulations and cold-pressed oils with verified sourcing.", accent: "#557A46" },
+  { id: "religious", icon: Gem, title: "Pooja Essentials", desc: "Handcrafted brassware, camphor, dhoop sticks and sacred items for every ritual.", accent: "#D69A38" },
+  { id: "custom-kits", icon: Package, title: "Custom Puja Kits", desc: "Build a kit with exactly what you need. Price updates live as you customise.", accent: "#79563B" },
 ];
 
-const EXTENDED_CATEGORIES = [
-  { id: "raw-herbs", name: "Raw Herbs & Powders", hindi: "जड़ी-बूटी / चूर्ण", items: ["Ashwagandha Root", "Shatavari Powder", "Brahmi Leaves", "Triphala Churna"] },
-  { id: "cold-oils", name: "Cold Pressed & Raw Oils", hindi: "कच्ची घानी तेल", items: ["Black Seed Oil", "Pure Sesame Oil", "Neem Oil Extract"] },
-  { id: "ritual-brass", name: "Brass & Temple Accessories", hindi: "पीतल एवं मंदिर सजावट", items: ["Handcrafted Diya", "Pooja Thali Set", "Ganga Jal Vessel"] },
-  { id: "incense-camphor", name: "Incense, Camphor & Chandan", hindi: "धूप, कपूर एवं चंदन", items: ["Bhimseni Camphor", "Mysore Sandal Paste", "Natural Dhoop Sticks"] },
-  { id: "yantra-rudraksha", name: "Yantras, Books & Rudraksha", hindi: "यंत्र, ग्रंथ एवं रुद्राक्ष", items: ["Panchmukhi Rudraksha", "Sanatan Pooja Texts", "Copper Vastu Yantras"] },
-  { id: "festival-kits", name: "Festival Collections & Kits", hindi: "त्यौहार एवं पूजा किट", items: ["Navratri Samagri Box", "Hawan Ingredients Pack", "Custom Customizations"] }
-];
-
-const SEARCH_DIMENSIONS = [
-  "Product name", "Health concern", "Herb", "Puja", "Festival", "Sanskrit name", "Hindi name", "English name"
-];
-
-const TARGET_DEMOGRAPHICS = [
-  "Families who perform puja at home", "Priests and puja guides",
-  "People who use Ayurvedic products", "Older adults and spiritual learners",
-  "Families looking for fair prices"
+const CATEGORIES = [
+  { id: "raw-herbs", name: "Raw Herbs & Powders", hindi: "जड़ी-बूटी", icon: Leaf, examples: ["Ashwagandha", "Brahmi", "Triphala"] },
+  { id: "cold-oils", name: "Cold-Pressed Oils", hindi: "कच्ची घानी तेल", icon: Droplet, examples: ["Black Seed", "Sesame", "Neem"] },
+  { id: "ritual-brass", name: "Brass & Temple Items", hindi: "पीतल", icon: Flame, examples: ["Diya", "Thali", "Ganga Jal"] },
+  { id: "incense-camphor", name: "Incense & Camphor", hindi: "धूप", icon: Gem, examples: ["Bhimseni", "Dhoop", "Chandan"] },
+  { id: "yantra-rudraksha", name: "Yantras & Rudraksha", hindi: "यंत्र", icon: Award, examples: ["Rudraksha", "Yantras", "Books"] },
+  { id: "festival-kits", name: "Festival Collections", hindi: "त्यौहार", icon: ShoppingBag, examples: ["Navratri", "Hawan", "Custom"] },
 ];
 
 const FAQS = [
-  { q: "How do you keep prices fair?", a: "We work with growers and local makers where possible, helping us offer good products at fair prices." },
-  { q: "Can I choose what goes in my puja kit?", a: "Yes. Choose the items and amounts you need. Leave out anything you already have at home." },
-  { q: "Where can I find certificates and customer reviews?", a: "We will show product certificates and customer reviews here once they are available." }
+  { q: "How do you keep prices fair?", a: "We work directly with growers and artisans, cutting out middlemen and sharing the savings with you." },
+  { q: "Can I customise my puja kit?", a: "Yes — our kit builder lets you pick items and quantities. The price updates live as you make changes." },
+  { q: "What is your return policy?", a: "Unused products in original packaging can be returned within 7 days of delivery at no extra cost." },
+  { q: "Are your products certified?", a: "We share AYUSH, FSSAI and lab certificates on product pages as they are verified. We never make claims we cannot back up." },
 ];
 
-export default function LuxuryLandingPage() {
+const FILTER_TABS = [
+  { id: "all", label: "All" },
+  { id: "raw-herbs", label: "Herbs" },
+  { id: "cold-oils", label: "Oils" },
+  { id: "ritual-brass", label: "Brass" },
+  { id: "incense-camphor", label: "Incense" },
+];
+
+export default function HomePage() {
   const { t } = useLanguage();
+  const router = useRouter();
   const [activeFilter, setActiveFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [faqOpen, setFaqOpen] = useState<number | null>(null);
-  const [activeSearchTip, setActiveSearchTip] = useState(0);
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  // Bind parameters dynamically to query state hooks to drive declarative remote caching layers
-  const { data : productsData, isLoading, isError, error } = useProducts({
+  const { data: productsData, isLoading, isError, error } = useProducts({
     categoryId: activeFilter === "all" ? undefined : activeFilter,
-    search: searchQuery || undefined
+    limit: 8,
   });
+  const products: Product[] = Array.isArray(productsData?.products) ? productsData.products : [];
 
-
-
-  // Extract products array array safely matching expected layout architecture structures
-  const products: Product[] = Array.isArray(productsData?.products) ? productsData.products : (productsData as any)?.products || [];
+  const handleHeroSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    if (q) router.push(`/products?search=${encodeURIComponent(q)}`);
+  };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F3] text-[#2B2B2B] font-sans antialiased selection:bg-[#E6D5B8] selection:text-[#1F5E3B]">
-      
-      {/* 1. TOP ANNOUNCEMENT BAR & HEADER */}
-      
-      <main>
-        
-        {/* 3. HERO IMMERSION SECTION */}
-        <section className="relative overflow-hidden py-20 lg:py-28 px-4 sm:px-6 lg:px-8 border-b border-[#E6D5B8] bg-gradient-to-b from-white to-[#FAF8F3]">
-          <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-16 items-center">
-            
-            {/* Direct Copy Positioning */}
-            <div className="lg:col-span-7 space-y-8 text-left">
-              <div className="inline-flex items-center gap-2 bg-white border border-[#E6D5B8] px-4 py-2 rounded-sm text-[10px] font-bold uppercase tracking-[0.2em] text-[#1F5E3B]">
-                <Compass className="h-3.5 w-3.5 text-[#C89B3C]" /> {t('Beyond E-Commerce • Pure Sanctuary Framework')}
+    <div className="min-h-screen text-[#292B27] antialiased" style={{ background: '#FDFBF6' }}>
+
+      {/* ═══════════════════════════════════════
+          HERO — Layered deep green gradient
+          ═══════════════════════════════════════ */}
+      <section className="relative overflow-hidden" style={{ minHeight: '88vh', display: 'flex', alignItems: 'center' }}>
+
+        {/* Background gradient layers */}
+        <div className="absolute inset-0 bg-hero-gradient" />
+        {/* Animated morphing blobs inside hero */}
+        <AnimatedBackground variant="dark" />
+
+        {/* Ambient orbs */}
+        <div className="absolute top-[-10%] right-[5%] w-[600px] h-[600px] orb-saffron opacity-40 animate-float" style={{ animationDelay: '0s' }} />
+        <div className="absolute bottom-[-15%] left-[-5%] w-[500px] h-[500px] orb-green opacity-50 animate-float" style={{ animationDelay: '2s' }} />
+        <div className="absolute top-[30%] left-[40%] w-[300px] h-[300px] orb-ivory opacity-20 animate-float" style={{ animationDelay: '4s' }} />
+
+        {/* Grid overlay — depth texture */}
+        <div className="absolute inset-0 opacity-[0.03]"
+          style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.3) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.3) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
+
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-20 lg:py-32">
+          <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-center">
+
+            {/* ── Hero copy ── */}
+            <div className="space-y-8">
+              <div className="inline-flex items-center gap-2 glass-saffron px-4 py-2 rounded-full">
+                <Sparkles className="h-3.5 w-3.5 text-[#D69A38]" />
+                <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#D69A38]">
+                  Traditional · Pure · Honest
+                </span>
               </div>
 
-              <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-normal text-[#2B2B2B] leading-[1.12] tracking-tight">
-                {t('Traditional knowledge,')} <br />
-                <span className="font-serif italic text-[#1F5E3B]">{t('honestly priced')}</span> {t('for every home.')}
+              <h1 className="font-serif text-5xl sm:text-6xl lg:text-7xl font-normal leading-[1.05] tracking-tight">
+                <span className="text-[#F8F5EC]">Pure Ayurvedic</span>
+                <br />
+                <span className="font-serif italic" style={{ color: '#D69A38' }}>&amp; Pooja</span>
+                <br />
+                <span className="text-[#F8F5EC]">Essentials</span>
               </h1>
 
-              <p className="text-[#6B6B6B] text-sm md:text-base max-w-2xl leading-[1.65]">
-                {t("Welcome to India's most transparent platform for premium Ayurvedic formulations, wild-harvested raw herbs, cold-pressed extraction oils, and sacred ritual artifacts. Designed for seamless use by families, pundits, and spiritual seekers alike.")}
+              <p className="text-[#D4EAC8]/80 text-base sm:text-lg leading-relaxed max-w-lg font-light">
+                {t("Wild-harvested herbs, cold-pressed oils and sacred ritual items — with clear ingredients, honest prices and no misleading claims.")}
               </p>
 
-              {/* Dynamic Capability Micro-Dashboard for Search Parameters */}
-              <div className="p-4 bg-white border border-[#E6D5B8] rounded-md max-w-xl space-y-2">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-[#C89B3C] block">{t('Find products by:')}</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {SEARCH_DIMENSIONS.map((dim, idx) => (
-                    <span 
-                      key={idx} 
-                      onClick={() => setActiveSearchTip(idx)}
-                      className={`text-[10px] px-2.5 py-1 rounded-sm border cursor-pointer transition-all font-medium ${
-                        activeSearchTip === idx ? "bg-[#1F5E3B] text-white border-[#1F5E3B]" : "bg-[#FAF8F3] border-[#E6D5B8]/60 text-[#6B6B6B] hover:border-[#1F5E3B]"
-                      }`}
-                    >
-                      {dim}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              {/* Search */}
+              <form onSubmit={handleHeroSearch} className="relative max-w-md">
+                <input
+                  ref={searchRef}
+                  type="search"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder={t('Search herbs, oils, puja items…')}
+                  className="w-full rounded-2xl pl-5 pr-14 py-4 text-sm font-medium transition-all duration-300
+                    text-[#292B27] placeholder-[#9A7458]/60
+                    focus:outline-none focus:ring-2 focus:ring-[#D69A38]/60"
+                  style={{ background: 'rgba(248,245,236,0.92)', border: '1px solid rgba(255,255,255,0.4)' }}
+                  aria-label="Search products"
+                />
+                <button type="submit"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-2.5 rounded-xl transition-all btn-saffron"
+                  aria-label="Search">
+                  <Search className="h-4 w-4" />
+                </button>
+              </form>
 
-              {/* Primary Architecture Action Anchors */}
-              <div className="flex flex-wrap items-center gap-4 pt-2">
-                <Link href={"/bespoke"}
-                  className="bg-[#1F5E3B] text-[#FAF8F3] hover:bg-[#153F28] transition-all px-8 py-4 rounded-md text-xs font-bold uppercase tracking-widest shadow-sm focus:outline-none"
-                >
-                  {t('Build Custom Kit')}
+              {/* CTAs */}
+              <div className="flex flex-wrap items-center gap-4">
+                <Link href="/products"
+                  className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-2xl text-[13px] font-bold uppercase tracking-wider transition-all btn-saffron shadow-saffron shimmer-btn">
+                  <ShoppingBag className="h-4 w-4" />
+                  {t('Shop All Products')}
                 </Link>
-                <a 
-                  href="#categories"
-                  className="bg-transparent border border-[#1F5E3B] text-[#1F5E3B] hover:bg-[#1F5E3B]/5 transition-all px-8 py-4 rounded-md text-xs font-bold uppercase tracking-widest"
-                >
-                  {t('Explore Raw Herbs')}
-                </a>
-              </div>
-            </div>
-
-            {/* Visual Identity Frame */}
-            <div className="lg:col-span-5 flex justify-center items-center">
-              <div className="w-full aspect-[4/5] max-w-[380px] rounded-sm bg-white border border-[#E6D5B8] p-8 shadow-sm flex flex-col justify-between relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-40 h-40 bg-[#FAF8F3] rounded-bl-full border-l border-b border-[#E6D5B8]/40"></div>
-                
-                <div className="space-y-6 z-10 relative">
-                  <div className="w-10 h-10 rounded-sm bg-[#1F5E3B]/5 flex items-center justify-center text-[#1F5E3B]">
-                    <Award className="h-5 w-5 text-[#C89B3C]" />
-                  </div>
-                  <div className="space-y-2">
-                    <span className="text-[10px] font-bold uppercase text-[#C89B3C] tracking-widest block">{t('How We Choose Products')}</span>
-                    <h3 className="font-serif text-xl font-medium text-[#2B2B2B]">{t('Carefully Sourced Products')}</h3>
-                  </div>
-                  <p className="text-xs text-[#6B6B6B] leading-relaxed">
-                    {t('We do not make claims like "Lowest Price" or "Number One in India." We share clear product details and choose trusted suppliers.')}
-                  </p>
-                </div>
-
-                <div className="border-t border-[#E6D5B8] pt-4 mt-6 flex justify-between items-center text-[10px] text-[#2B2B2B] font-bold tracking-widest uppercase z-10">
-                  <span>Shri Ayurved Traditional</span>
-                  <span className="text-[#1F5E3B]">Verified Platform</span>
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </section>
-
-        {/* 4. THE THREE PILARS PHILOSOPHY */}
-        <section id="philosophy" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-b border-[#E6D5B8]/40 text-center">
-          <div className="max-w-3xl mx-auto space-y-3 mb-16">
-              <span className="text-[10px] uppercase font-bold tracking-[0.25em] text-[#C89B3C] block">{t('Why Shop With Us')}</span>
-              <h2 className="font-serif text-3xl md:text-4xl font-normal text-[#2B2B2B]">{t('Traditional Products, Easier to Find')}</h2>
-            <p className="text-[#6B6B6B] text-sm leading-relaxed">
-              {t('Find Ayurvedic products, herbs, oils, and puja essentials in one place, with clear details and fair prices.')}
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8">
-            {PRIMARY_PILLARS.map((pillar) => (
-              <div 
-                key={pillar.id}
-                className={`bg-white p-8 rounded-sm border-t-4 ${pillar.activeColor} border-x border-b border-[#E6D5B8] text-left space-y-4 shadow-sm`}
-              >
-                <h3 className="font-serif text-xl font-bold text-[#2B2B2B]">{t(pillar.title)}</h3>
-                <p className="text-xs text-[#6B6B6B] leading-relaxed">{t(pillar.desc)}</p>
-                <div className="text-[10px] font-bold text-[#1F5E3B] uppercase tracking-wider pt-2 flex items-center gap-1">
-                  {t('Available now')} <CheckCircle2 className="h-3 w-3 text-[#6FA36F]" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 5. DENSE SPECIFIED CATEGORY NAVIGATION MATRIX */}
-        <section id="categories" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-            <div className="text-left max-w-xl space-y-2">
-              <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#1F5E3B] block">{t('Our product range')}</span>
-              <h2 className="font-serif text-2xl md:text-3xl font-normal text-[#2B2B2B]">{t('Browse by category')}</h2>
-            </div>
-            <span className="text-xs font-semibold text-[#6B6B6B] bg-white border border-[#E6D5B8] px-4 py-2 rounded-sm uppercase tracking-wider">
-              {t('Find puja and wellness essentials')}
-            </span>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {EXTENDED_CATEGORIES.map((ext, idx) => (
-              <div 
-                key={idx}
-                className="bg-white border border-[#E6D5B8] p-6 rounded-sm flex flex-col justify-between hover:border-[#C89B3C] transition-colors group"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between border-b border-[#FAF8F3] pb-3">
-                    <h3 className="font-serif font-bold text-base text-[#2B2B2B] group-hover:text-[#1F5E3B] transition-colors">{t(ext.name)}</h3>
-                    <span className="text-xs font-medium text-[#C89B3C] italic">{ext.hindi}</span>
-                  </div>
-                  <ul className="space-y-1.5">
-                    {ext.items.map((item, i) => (
-                      <li key={i} className="text-xs text-[#6B6B6B] flex items-center gap-2">
-                        <span className="w-1 h-1 bg-[#C89B3C] rounded-full"></span> {t(item)}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="pt-6 text-left">
-                  <button 
-                    onClick={() => {
-                      const el = document.getElementById("showcase");
-                      if (el) el.scrollIntoView({ behavior: "smooth" });
-                    }}
-                    className="text-[10px] uppercase font-bold tracking-widest text-[#1F5E3B] flex items-center gap-1 group-hover:gap-2 transition-all focus:outline-none"
-                  >
-                    {t('View products')} <ChevronRight className="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 6. EXTENDED CORE UNIQUE VALUE: CUSTOM POOJA KIT DESIGN MANIFESTO */}
-        <section id="custom-kit" className="py-20 px-4 sm:px-6 lg:px-8 bg-white border-t border-b border-[#E6D5B8]">
-          <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-16 items-center">
-            
-            <div className="lg:col-span-5 space-y-6 text-left">
-              <div className="inline-block bg-[#C89B3C]/10 px-3 py-1 rounded-sm text-[10px] font-bold text-[#C89B3C] uppercase tracking-widest">
-                {t('Build a kit that fits your needs')}
-              </div>
-              <h2 className="font-serif text-3xl font-normal text-[#2B2B2B] leading-snug">
-                {t('Make your puja kit your way:')} <br />
-                <span className="font-serif italic text-[#1F5E3B]">{t('Choose your items and amounts.')}</span>
-              </h2>
-              <p className="text-[#6B6B6B] text-xs md:text-sm leading-relaxed">
-                {t('Choose the puja items and amounts you need. Leave out anything you already have at home, and see the price update as you make changes.')}
-              </p>
-              
-              <div className="p-4 bg-[#FAF8F3] border border-[#E6D5B8] text-xs text-[#6B6B6B] space-y-2 rounded-sm">
-                <p className="italic">{t('Your kit price updates as you change the items and amounts.')}</p>
-              </div>
-            </div>
-
-            <div className="lg:col-span-7 grid sm:grid-cols-3 gap-6 text-left">
-              <div className="bg-[#FAF8F3] p-6 border border-[#E6D5B8] rounded-sm space-y-4">
-                <div className="w-8 h-8 rounded-full bg-[#1F5E3B] text-white flex items-center justify-center font-serif text-xs font-bold">I</div>
-                <h3 className="font-serif font-bold text-base text-[#2B2B2B]">{t('Choose puja items')}</h3>
-                <p className="text-xs text-[#6B6B6B] leading-relaxed">{t('Pick herbs, camphor, oils, wood, or brass items for your kit.')}</p>
+                <Link href="/bespoke"
+                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl text-[13px] font-bold uppercase tracking-wider btn-ghost shimmer-btn">
+                  {t('Build Puja Kit')}
+                  <ChevronRight className="h-4 w-4" />
+                </Link>
               </div>
 
-              <div className="bg-[#FAF8F3] p-6 border border-[#E6D5B8] rounded-sm space-y-4">
-                <div className="w-8 h-8 rounded-full bg-[#1F5E3B] text-white flex items-center justify-center font-serif text-xs font-bold">II</div>
-                <h3 className="font-serif font-bold text-base text-[#2B2B2B]">{t('Set amounts')}</h3>
-                <p className="text-xs text-[#6B6B6B] leading-relaxed">{t('Choose how much of each item you need.')}</p>
-              </div>
-
-              <div className="bg-[#FAF8F3] p-6 border border-[#E6D5B8] rounded-sm space-y-4">
-                <div className="w-8 h-8 rounded-full bg-[#1F5E3B] text-white flex items-center justify-center font-serif text-xs font-bold">III</div>
-                <h3 className="font-serif font-bold text-base text-[#2B2B2B]">{t('Delivery to your home')}</h3>
-                <p className="text-xs text-[#6B6B6B] leading-relaxed">{t('Choose your kit and enter your delivery address at checkout.')}</p>
-              </div>
-            </div>
-
-          </div>
-        </section>
-
-        {/* 7. DYNAMIC PRODUCT GRID DISPLAY */}
-       <section id="showcase" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-  <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-    <div className="text-left space-y-1">
-      <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#C89B3C] block">{t('Our products')}</span>
-      <h2 className="font-serif text-2xl md:text-3xl font-normal text-[#2B2B2B]">{t('Popular products')}</h2>
-    </div>
-
-    {/* Strict Internal Tab Filtering States */}
-    <div className="flex flex-wrap gap-1.5 text-[10px] font-bold uppercase tracking-wider">
-      {["all", "raw-herbs", "cold-oils", "ritual-brass", "incense-camphor"].map((filter) => (
-        <button
-          key={filter}
-          onClick={() => setActiveFilter(filter)}
-          className={`px-4 py-2 border transition-all ${
-            activeFilter === filter 
-              ? "bg-[#1F5E3B] text-white border-[#1F5E3B]" 
-              : "bg-white text-[#2B2B2B] border-[#E6D5B8] hover:border-[#1F5E3B]"
-          }`}
-        >
-          {t(filter === 'all' ? 'All' : filter.replaceAll('-', ' '))}
-        </button>
-      ))}
-    </div>
-  </div>
-
-  {/* Asynchronous Cache Matrix Layout Resolution States */}
-  {isLoading && (
-    <div className="py-24 flex flex-col items-center justify-center gap-3 bg-white border border-[#E6D5B8] rounded-sm">
-      <Loader2 className="h-6 w-6 text-[#1F5E3B] animate-spin" />
-      <span className="text-xs uppercase tracking-widest text-[#6B6B6B] font-medium">{t('Loading products...')}</span>
-    </div>
-  )}
-
-  {isError && (
-    <div className="py-16 px-6 flex flex-col items-center justify-center gap-3 bg-red-50/50 border border-red-200 rounded-sm text-center max-w-xl mx-auto">
-      <AlertCircle className="h-6 w-6 text-red-700" />
-      <h4 className="font-serif text-base font-bold text-red-900">{t('Products could not be loaded')}</h4>
-      <p className="text-xs text-red-700 leading-relaxed">
-        {error instanceof Error ? error.message : t('Please try again in a moment.')}
-      </p>
-    </div>
-  )}
-
-  {!isLoading && !isError && products.length === 0 && (
-    <div className="py-24 text-center bg-white border border-[#E6D5B8] rounded-sm">
-      <span className="text-xs uppercase tracking-widest text-[#6B6B6B] font-medium italic">{t('No products found in this category.')}</span>
-    </div>
-  )}
-
-  {/* Clean Product Grid Card Assembly */}
-  {!isLoading && !isError && products.length > 0 && (
-    <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-      {products.map((product) => {
-        // Correctly capture primary visual nodes from Cloudinary image matrices
-        const primaryImage = product.images?.[0]?.url;
-        
-        return (
-          <div 
-            key={product.id}
-            className="bg-white border border-[#E6D5B8] p-5 rounded-sm flex flex-col justify-between hover:shadow-sm transition-shadow group"
-          >
-            <div>
-              <div className="w-full aspect-square bg-[#FAF8F3] rounded-sm border border-[#E6D5B8]/40 flex items-center justify-center relative overflow-hidden mb-4">
-                {product.comparePrice && Number(product.comparePrice) > Number(product.price) && (
-                  <span className="absolute top-3 left-3 bg-white border border-[#E6D5B8] text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 text-[#1F5E3B] z-10">
-                    Save ₹{Number(product.comparePrice) - Number(product.price)}
-                  </span>
-                )}
-                {primaryImage ? (
-                  <img 
-                    src={primaryImage} 
-                    alt={product.images[0].alt || product.name} 
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
-                  />
-                ) : (
-                  <span className="text-[10px] uppercase tracking-[0.2em] text-[#6B6B6B]/40 font-serif">{t('Product image unavailable')}</span>
-                )}
-              </div>
-
-              <div className="text-left space-y-1">
-                {/* Dynamically access deep name property inside category objects safely */}
-                <span className="text-[9px] font-bold text-[#C89B3C] uppercase tracking-widest block">
-                  {t(product.category?.name || 'Other products')}
-                </span>
-                <h3 className="font-serif font-bold text-base text-[#2B2B2B] tracking-tight">{product.name}</h3>
-                <div className="flex items-center gap-2 text-xs text-[#6B6B6B]">
-                  {product.sanskritName && <span className="italic font-medium text-[#1F5E3B]">{product.sanskritName}</span>}
-                  {product.sanskritName && product.hindiName && <span className="text-[#E6D5B8]">|</span>}
-                  {product.hindiName && <span className="font-medium text-xs">{product.hindiName}</span>}
-                  {!product.sanskritName && !product.hindiName && product.description && (
-                    <span className="font-light text-xs truncate max-w-full block text-[#7C7467]">{product.description}</span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-8 pt-4 border-t border-[#FAF8F3] flex items-center justify-between">
-              <div className="text-left">
-                <span className="text-[9px] text-[#6B6B6B] uppercase block tracking-wider">{t('Price')}</span>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-base font-bold text-[#2B2B2B] font-mono">₹{product.price}</span>
-                  {product.comparePrice && Number(product.comparePrice) > Number(product.price) && (
-                    <span className="text-xs text-[#A39785] line-through font-mono">₹{product.comparePrice}</span>
-                  )}
-                </div>
-              </div>
-              <button 
-                className="bg-[#1F5E3B] text-white hover:bg-[#153F28] p-2.5 rounded-sm transition-colors focus:outline-none cursor-pointer"
-                aria-label={`${t('Add to cart')}: ${product.name}`}
-              >
-                <ShoppingBag className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  )}
-</section>
-
-        {/* 8. TARGET DEMOGRAPHICS MANIFESTO MATRIX */}
-        <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-[#E6D5B8]/40">
-          <div className="grid lg:grid-cols-12 gap-12 items-center">
-            <div className="lg:col-span-4 text-left space-y-3">
-              <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#1F5E3B] block">{t('Made for everyone')}</span>
-              <h2 className="font-serif text-2xl md:text-3xl font-normal text-[#2B2B2B]">{t('Easy to use for every family')}</h2>
-              <p className="text-[#6B6B6B] text-xs md:text-sm leading-relaxed">
-                {t('Find puja and wellness products with clear names, prices, and details.')}
-              </p>
-            </div>
-            <div className="lg:col-span-8 bg-white border border-[#E6D5B8] p-6 rounded-sm text-left">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-[#C89B3C] block mb-4">{t('For homes, puja, and everyday wellness')}</span>
-              <div className="grid sm:grid-cols-2 gap-4">
-                {TARGET_DEMOGRAPHICS.map((target, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 text-xs text-[#6B6B6B] border-b border-[#FAF8F3] pb-2">
-                    <span className="w-1.5 h-1.5 bg-[#1F5E3B] rounded-full mt-1.5 flex-shrink-0"></span>
-                    <span>{t(target)}</span>
+              {/* Trust micro badges */}
+              <div className="flex flex-wrap gap-4 pt-2">
+                {['100% Natural', 'Honest Pricing', 'Pan-India Delivery'].map(badge => (
+                  <div key={badge} className="flex items-center gap-1.5 text-[#D4EAC8]/70 text-[11px] font-medium">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#7AAE6A]" />
+                    {badge}
                   </div>
                 ))}
               </div>
             </div>
+
+            {/* ── 3D Ayurvedic herb model ── */}
+            <div className="flex justify-center lg:justify-end items-center">
+              <HeroModel3D />
+            </div>
+
           </div>
-        </section>
+        </div>
 
-        {/* 9. TRUST MATRICES & COMPLIANCE PLACEHOLDERS */}
-        <section className="py-20 px-4 sm:px-6 lg:px-8 bg-[#FAF8F3] border-t border-b border-[#E6D5B8]">
-          <div className="max-w-7xl mx-auto space-y-12 text-center">
-            <div className="space-y-2 max-w-2xl mx-auto">
-              <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#1F5E3B] block">{t('Product checks')}</span>
-              <h2 className="font-serif text-2xl md:text-3xl font-normal text-[#2B2B2B]">{t('Clear product information')}</h2>
-              <p className="text-[#6B6B6B] text-xs md:text-sm">{t('We only share details that have been checked. More information will be added when it is available.')}</p>
+        {/* Bottom fade transition */}
+        <div className="absolute bottom-0 left-0 right-0 h-24 pointer-events-none"
+          style={{ background: 'linear-gradient(to bottom, transparent, #FDFBF6)' }} />
+      </section>
+
+      {/* ═══════════════════════════════════════
+          TRUST BAR
+          ═══════════════════════════════════════ */}
+      <section className="relative py-6 border-y border-[#EDE8D8]" style={{ background: 'rgba(255,255,255,0.80)' }}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            {[
+              { icon: ShieldCheck, label: 'Quality Verified', desc: 'AYUSH & FSSAI standards' },
+              { icon: Truck, label: 'Pan-India Delivery', desc: 'Ships with care' },
+              { icon: RefreshCw, label: '7-Day Returns', desc: 'Hassle-free policy' },
+              { icon: PhoneCall, label: 'Customer Support', desc: 'WhatsApp available' },
+            ].map(({ icon: Icon, label, desc }) => (
+              <div key={label} className="flex items-center gap-3 group">
+                <div className="p-2.5 rounded-2xl flex-shrink-0 transition-all group-hover:shadow-green-glow"
+                  style={{ background: 'linear-gradient(135deg, rgba(36,75,53,0.08), rgba(85,122,70,0.06))' }}>
+                  <Icon className="h-5 w-5 text-[#244B35]" />
+                </div>
+                <div>
+                  <div className="text-[12px] font-bold text-[#292B27]">{t(label)}</div>
+                  <div className="text-[10px] text-[#9A7458]">{t(desc)}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════
+          3 PILLARS
+          ═══════════════════════════════════════ */}
+      <section className="py-24 px-4 sm:px-6 lg:px-8 bg-soft-gradient">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center mb-14">
+            <span className="text-[10px] uppercase font-bold tracking-[0.3em] text-[#D69A38] block mb-3">What We Offer</span>
+            <h2 className="font-serif text-4xl md:text-5xl font-normal text-[#292B27]">
+              Traditional Products,{' '}
+              <span className="font-serif italic text-[#244B35]">Easier to Find</span>
+            </h2>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-6">
+            {PRIMARY_PILLARS.map(({ id, icon: Icon, title, desc, accent }) => (
+              <Tilt3D key={id} maxTilt={6} scale={1.02}>
+              <div className="card-premium liquid-card rounded-3xl p-8 group cursor-default">
+                <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-6 transition-all group-hover:scale-110"
+                  style={{ background: `linear-gradient(135deg, ${accent}18, ${accent}10)`, border: `1px solid ${accent}25` }}>
+                  <Icon className="h-7 w-7" style={{ color: accent }} />
+                </div>
+                <h3 className="font-serif text-xl font-semibold text-[#292B27] mb-3 group-hover:text-[#244B35] transition-colors">{t(title)}</h3>
+                <p className="text-[13px] text-[#6B6F66] leading-relaxed mb-5">{t(desc)}</p>
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#244B35]">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[#557A46]" /> Available now
+                </span>
+              </div>
+              </Tilt3D>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════
+          CATEGORIES — Glassmorphic grid
+          ═══════════════════════════════════════ */}
+      <section id="categories" className="py-24 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+        <div className="absolute inset-0" style={{ background: '#F8F5EC' }} />
+        <div className="absolute top-0 right-0 w-96 h-96 orb-green opacity-20" />
+        <div className="absolute bottom-0 left-0 w-72 h-72 orb-saffron opacity-15" />
+
+        <div className="relative max-w-7xl mx-auto">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+            <div>
+              <span className="text-[10px] uppercase font-bold tracking-[0.3em] text-[#244B35] block mb-2">Browse by category</span>
+              <h2 className="font-serif text-3xl md:text-4xl font-normal text-[#292B27]">Find What You Need</h2>
             </div>
+            <Link href="/products"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-[12px] font-bold uppercase tracking-wider transition-all border border-[#244B35] text-[#244B35] hover:bg-[#244B35] hover:text-[#F8F5EC]">
+              All Products <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
 
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 text-left">
-              <div className="bg-white border border-[#E6D5B8] p-6 rounded-sm space-y-3">
-                <ShieldCheck className="h-5 w-5 text-[#1F5E3B]" />
-                <h3 className="font-serif font-bold text-sm text-[#2B2B2B]">{t('AYUSH licence')}</h3>
-                <div className="p-3 bg-[#FAF8F3] border border-dashed border-[#E6D5B8] rounded-sm font-mono text-[10px] text-[#6B6B6B]">
-                  {t('Certificate details will be added when available.')}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {CATEGORIES.map(({ id, name, hindi, icon: Icon, examples }) => (
+              <Link key={id} href={`/products?categoryId=${id}`}
+                className="group relative overflow-hidden rounded-3xl p-6 transition-all duration-400 hover:-translate-y-1"
+                style={{ background: 'rgba(255,255,255,0.65)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.80)', boxShadow: '0 4px 24px rgba(36,75,53,0.05)' }}>
+
+                {/* Hover gradient wash */}
+                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-400 rounded-3xl"
+                  style={{ background: 'linear-gradient(135deg, rgba(36,75,53,0.03), rgba(214,154,56,0.04))' }} />
+
+                <div className="relative">
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="p-3 rounded-2xl" style={{ background: 'linear-gradient(135deg, rgba(36,75,53,0.08), rgba(85,122,70,0.05))' }}>
+                      <Icon className="h-5 w-5 text-[#244B35]" />
+                    </div>
+                    <span className="text-[10px] font-medium text-[#D69A38]/80 italic mt-1">{hindi}</span>
+                  </div>
+
+                  <h3 className="font-serif font-semibold text-[16px] text-[#292B27] mb-3 group-hover:text-[#244B35] transition-colors">
+                    {t(name)}
+                  </h3>
+
+                  <div className="flex flex-wrap gap-1.5 mb-5">
+                    {examples.map(ex => (
+                      <span key={ex} className="text-[9px] px-2.5 py-1 rounded-full font-medium text-[#6B6F66]"
+                        style={{ background: 'rgba(237,232,216,0.70)', border: '1px solid rgba(237,232,216,0.90)' }}>
+                        {t(ex)}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#244B35] group-hover:gap-2.5 transition-all">
+                    Shop now <ChevronRight className="h-3.5 w-3.5" />
+                  </div>
                 </div>
-              </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
 
-              <div className="bg-white border border-[#E6D5B8] p-6 rounded-sm space-y-3">
-                <FileText className="h-5 w-5 text-[#1F5E3B]" />
-                <h3 className="font-serif font-bold text-sm text-[#2B2B2B]">{t('FSSAI certificate')}</h3>
-                <div className="p-3 bg-[#FAF8F3] border border-dashed border-[#E6D5B8] rounded-sm font-mono text-[10px] text-[#6B6B6B]">
-                  {t('Certificate details will be added when available.')}
-                </div>
-              </div>
+      {/* ═══════════════════════════════════════
+          CUSTOM KIT — Dark gradient CTA
+          ═══════════════════════════════════════ */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto">
+          <div className="relative overflow-hidden rounded-[2.5rem] p-10 md:p-16 text-center bg-dark-gradient">
+            {/* Animated blobs inside CTA */}
+            <AnimatedBackground variant="dark" />
 
-              <div className="bg-white border border-[#E6D5B8] p-6 rounded-sm space-y-3">
-                <Layers className="h-5 w-5 text-[#1F5E3B]" />
-                <h3 className="font-serif font-bold text-sm text-[#2B2B2B]">{t('Lab test reports')}</h3>
-                <div className="p-3 bg-[#FAF8F3] border border-dashed border-[#E6D5B8] rounded-sm font-mono text-[10px] text-[#6B6B6B]">
-                  {t('Lab report details will be added when available.')}
-                </div>
+            <div className="relative">
+              <div className="inline-block mb-5 px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.25em] text-[#D69A38] glass-saffron">
+                Build Your Puja Kit
               </div>
-
-              <div className="bg-white border border-[#E6D5B8] p-6 rounded-sm space-y-3">
-                <CheckCircle2 className="h-5 w-5 text-[#1F5E3B]" />
-                <h3 className="font-serif font-bold text-sm text-[#2B2B2B]">{t('Packing and delivery')}</h3>
-                <div className="p-3 bg-[#FAF8F3] border border-dashed border-[#E6D5B8] rounded-sm font-mono text-[10px] text-[#6B6B6B]">
-                  {t('Delivery information will be shown with your order.')}
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-6 border-t border-[#E6D5B8]/60 text-center">
-              <span className="text-[10px] italic text-[#6B6B6B] block">
-                {t('Customer reviews will appear here when available.')}
-              </span>
+              <h2 className="font-serif text-4xl md:text-5xl font-normal text-[#F8F5EC] mb-4 leading-tight">
+                Your Puja Kit,{' '}
+                <span className="font-serif italic" style={{ color: '#D69A38' }}>Your Way.</span>
+              </h2>
+              <p className="text-[#D4EAC8]/75 text-sm max-w-xl mx-auto leading-relaxed mb-8">
+                {t('Select items and quantities you need. Leave out what you already have. The price updates live as you make changes.')}
+              </p>
+              <Link href="/bespoke"
+                className="inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl text-[13px] font-bold uppercase tracking-wider btn-saffron shadow-saffron shimmer-btn glow-pulse">
+                {t('Start Building')} <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* 10. DEEP EXPERT FAQ ACCORDION */}
-        <section className="py-20 px-4 sm:px-6 lg:px-8 bg-white">
-          <div className="max-w-3xl mx-auto space-y-10">
-            <div className="text-center space-y-2">
-              <HelpCircle className="h-5 w-5 text-[#C89B3C] mx-auto" />
-              <h2 className="font-serif text-2xl md:text-3xl font-normal text-[#2B2B2B]">{t('Common questions')}</h2>
-              <p className="text-[#6B6B6B] text-xs">{t('Simple answers about prices, products, and custom puja kits.')}</p>
+      {/* ═══════════════════════════════════════
+          PRODUCT SHOWCASE
+          ═══════════════════════════════════════ */}
+      <section id="showcase" className="py-24 px-4 sm:px-6 lg:px-8" style={{ background: '#F8F5EC' }}>
+        <div className="max-w-7xl mx-auto">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 mb-10">
+            <div>
+              <span className="text-[10px] uppercase font-bold tracking-[0.3em] text-[#D69A38] block mb-2">Our Selection</span>
+              <h2 className="font-serif text-3xl md:text-4xl font-normal text-[#292B27]">Popular Products</h2>
             </div>
-
-            <div className="space-y-4">
-              {FAQS.map((faq, idx) => (
-                <div key={idx} className="border border-[#E6D5B8] rounded-sm overflow-hidden bg-[#FAF8F3]/30">
-                  <button
-                    onClick={() => setFaqOpen(faqOpen === idx ? null : idx)}
-                    className="w-full px-5 py-4 text-left font-serif font-bold text-sm text-[#2B2B2B] flex items-center justify-between hover:bg-[#FAF8F3] focus:outline-none"
-                    aria-expanded={faqOpen === idx}
-                  >
-                    <span>{t(faq.q)}</span>
-                    <ChevronRight className={`h-4 w-4 text-[#C89B3C] transform transition-transform duration-200 ${faqOpen === idx ? "rotate-90" : ""}`} />
-                  </button>
-                  <AnimatePresence initial={false}>
-                    {faqOpen === idx && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.15 }}
-                      >
-                        <div className="px-5 pb-5 pt-1 text-xs text-[#6B6B6B] leading-relaxed border-t border-[#E6D5B8]/40 bg-white">
-                          {t(faq.a)}
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
+            <div className="flex flex-wrap gap-2">
+              {FILTER_TABS.map(({ id, label }) => (
+                <button key={id} onClick={() => setActiveFilter(id)}
+                  className={`px-4 py-2 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all duration-200 ${
+                    activeFilter === id
+                      ? 'text-[#F8F5EC] shadow-green-glow'
+                      : 'text-[#6B6F66] hover:text-[#244B35] border border-[#EDE8D8] hover:border-[#244B35]/30'
+                  }`}
+                  style={activeFilter === id ? { background: 'linear-gradient(135deg, #244B35, #3D7A56)' } : { background: 'rgba(255,255,255,0.70)' }}>
+                  {t(label)}
+                </button>
               ))}
             </div>
           </div>
-        </section>
 
-        {/* 11. CLEAN INFORMATIONAL NEWSLETTER REGISTRY */}
-        <section className="py-20 px-4 sm:px-6 lg:px-8 bg-[#FAF8F3] border-t border-[#E6D5B8] text-center">
-          <div className="max-w-md mx-auto space-y-4">
-            <h2 className="font-serif text-xl font-normal text-[#2B2B2B]">{t('Get product updates')}</h2>
-            <p className="text-[#6B6B6B] text-xs max-w-sm mx-auto leading-relaxed">
-              {t('Sign up to hear about new products and seasonal collections.')}
-            </p>
-            <form onSubmit={(e) => e.preventDefault()} className="flex gap-2 pt-2">
-              <label htmlFor="newsletter-email" className="sr-only">{t('Email address')}</label>
-              <input
-                id="newsletter-email"
-                type="email"
-                required
-                placeholder={t('Enter your email')}
-                className="bg-white border border-[#E6D5B8] rounded-sm px-4 py-2.5 text-xs flex-1 focus:outline-none focus:border-[#1F5E3B]"
-              />
-              <button 
-                type="submit" 
-                className="bg-[#1F5E3B] text-white hover:bg-[#153F28] text-xs font-bold uppercase tracking-widest px-5 py-2.5 rounded-sm transition-colors"
-              >
-                {t('Subscribe')}
-              </button>
-            </form>
+          {isLoading && (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="rounded-3xl overflow-hidden animate-pulse" style={{ background: 'rgba(255,255,255,0.65)' }}>
+                  <div className="aspect-square skeleton" />
+                  <div className="p-4 space-y-3">
+                    <div className="h-3 skeleton rounded-full w-20" />
+                    <div className="h-5 skeleton rounded-full w-4/5" />
+                    <div className="h-4 skeleton rounded-full w-24" />
+                    <div className="h-10 skeleton rounded-xl" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {isError && (
+            <div className="py-16 text-center">
+              <AlertCircle className="h-10 w-10 text-[#D69A38] mx-auto mb-3" />
+              <p className="text-sm text-[#6B6F66]">{error instanceof Error ? error.message : 'Products could not be loaded.'}</p>
+            </div>
+          )}
+
+          {!isLoading && !isError && (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {products.map((product, idx) => {
+                const price = Number(product.price) || 0;
+                const comparePrice = Number(product.comparePrice) || 0;
+                const hasDiscount = comparePrice > price;
+                const discountPct = hasDiscount ? Math.round(((comparePrice - price) / comparePrice) * 100) : 0;
+                const primaryImage = product.images?.[0]?.url;
+
+                return (
+                  <article key={product.id}
+                    className="group relative rounded-3xl overflow-hidden transition-all duration-400 hover:-translate-y-2"
+                    style={{ background: 'rgba(255,255,255,0.75)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.90)', boxShadow: '0 4px 20px rgba(36,75,53,0.05)' }}
+                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.boxShadow = '0 20px 60px rgba(36,75,53,0.14), 0 4px 16px rgba(36,75,53,0.08)'; }}
+                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 20px rgba(36,75,53,0.05)'; }}>
+
+                    {/* Image */}
+                    <Link href={`/products/${product.slug || product.id}`} className="block relative aspect-square overflow-hidden"
+                      style={{ background: 'linear-gradient(135deg, #FDFBF6, #F5F0E5)' }}>
+                      {hasDiscount && (
+                        <span className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full text-[9px] font-bold uppercase text-white"
+                          style={{ background: 'linear-gradient(135deg, #244B35, #3D7A56)' }}>
+                          -{discountPct}%
+                        </span>
+                      )}
+                      {primaryImage ? (
+                        <img src={primaryImage} alt={product.name} loading="lazy"
+                          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-108" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <ShoppingBag className="w-10 h-10 text-[#EDE8D8] stroke-[1]" />
+                        </div>
+                      )}
+                      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-400 flex items-center justify-center"
+                        style={{ background: 'rgba(36,75,53,0.08)' }}>
+                        <span className="px-4 py-2 rounded-xl text-[11px] font-bold text-[#292B27] glass"
+                          style={{ transform: 'translateY(4px)', transition: 'all 0.3s' }}>
+                          View Details →
+                        </span>
+                      </div>
+                    </Link>
+
+                    {/* Info */}
+                    <div className="p-4 space-y-2">
+                      <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#D69A38] block">
+                        {product.category?.name}
+                      </span>
+                      <h3 className="font-serif font-semibold text-[15px] text-[#292B27] leading-snug line-clamp-2 group-hover:text-[#244B35] transition-colors">
+                        {product.name}
+                      </h3>
+                      {(product.reviewsCount ?? 0) > 0 && (
+                        <div className="flex items-center gap-1">
+                          {[...Array(5)].map((_, i) => <Star key={i} className="w-3 h-3 fill-[#D69A38] text-[#D69A38]" />)}
+                          <span className="text-[10px] text-[#6B6F66] ml-1">({product.reviewsCount})</span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between pt-2 border-t border-[#EDE8D8]/60">
+                        <div>
+                          {hasDiscount && <span className="text-[10px] text-[#9A7458] line-through block font-mono">₹{comparePrice.toLocaleString('en-IN')}</span>}
+                          <span className="text-[17px] font-bold text-[#292B27] font-mono">₹{price.toLocaleString('en-IN')}</span>
+                        </div>
+                        <Link href={`/products/${product.slug || product.id}`}
+                          className="p-2.5 rounded-xl transition-all btn-primary"
+                          aria-label={`View ${product.name}`}>
+                          <ShoppingBag className="h-4 w-4" />
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {products.length > 0 && (
+            <div className="mt-12 text-center">
+              <Link href="/products"
+                className="inline-flex items-center gap-2 px-8 py-3.5 rounded-2xl text-[12px] font-bold uppercase tracking-wider transition-all border border-[#244B35] text-[#244B35] hover:bg-[#244B35] hover:text-[#F8F5EC]">
+                View All Products <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════
+          CERTIFICATIONS / TRUST
+          ═══════════════════════════════════════ */}
+      <section className="py-24 px-4 sm:px-6 lg:px-8 bg-soft-gradient">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center mb-12">
+            <span className="text-[10px] uppercase font-bold tracking-[0.3em] text-[#244B35] block mb-3">Our Commitments</span>
+            <h2 className="font-serif text-3xl md:text-4xl font-normal text-[#292B27]">Clear Product Information</h2>
           </div>
-        </section>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[
+              { icon: ShieldCheck, title: 'AYUSH Licence', desc: 'Added when verified' },
+              { icon: FileText, title: 'FSSAI Certificate', desc: 'Added when verified' },
+              { icon: Sparkles, title: 'Lab Test Reports', desc: 'Added when verified' },
+              { icon: Package, title: 'Packing & Delivery', desc: 'Shown at checkout' },
+            ].map(({ icon: Icon, title, desc }) => (
+              <div key={title} className="card-premium rounded-3xl p-6 hover:shadow-premium-hover transition-all duration-400">
+                <div className="p-3 rounded-2xl w-fit mb-4" style={{ background: 'linear-gradient(135deg, rgba(36,75,53,0.08), rgba(85,122,70,0.05))' }}>
+                  <Icon className="h-5 w-5 text-[#244B35]" />
+                </div>
+                <h3 className="font-serif font-semibold text-[14px] text-[#292B27] mb-2">{t(title)}</h3>
+                <div className="p-3 rounded-xl text-[10px] text-[#9A7458] font-mono"
+                  style={{ background: 'rgba(248,245,236,0.70)', border: '1px dashed rgba(237,232,216,0.80)' }}>
+                  {t(desc)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
-      </main>
+      {/* ═══════════════════════════════════════
+          FAQ — Glassmorphic accordion
+          ═══════════════════════════════════════ */}
+      <section className="py-24 px-4 sm:px-6 lg:px-8" style={{ background: '#F8F5EC' }}>
+        <div className="max-w-2xl mx-auto">
+          <div className="text-center mb-10">
+            <HelpCircle className="h-6 w-6 text-[#D69A38] mx-auto mb-3" />
+            <h2 className="font-serif text-3xl font-normal text-[#292B27]">Common Questions</h2>
+          </div>
+          <div className="space-y-3">
+            {FAQS.map((faq, idx) => (
+              <div key={idx} className="rounded-2xl overflow-hidden transition-all"
+                style={{ background: 'rgba(255,255,255,0.72)', backdropFilter: 'blur(12px)', border: faqOpen === idx ? '1px solid rgba(36,75,53,0.20)' : '1px solid rgba(255,255,255,0.80)' }}>
+                <button onClick={() => setFaqOpen(faqOpen === idx ? null : idx)}
+                  className="w-full px-6 py-4 text-left font-semibold text-[14px] text-[#292B27] flex items-center justify-between hover:bg-[#244B35]/4 transition-colors focus:outline-none">
+                  <span>{t(faq.q)}</span>
+                  <ChevronRight className={`h-4 w-4 text-[#D69A38] flex-shrink-0 transition-transform duration-200 ${faqOpen === idx ? 'rotate-90' : ''}`} />
+                </button>
+                <AnimatePresence initial={false}>
+                  {faqOpen === idx && (
+                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }}>
+                      <div className="px-6 pb-5 pt-1 text-[13px] text-[#6B6F66] leading-relaxed border-t border-[#EDE8D8]/60">
+                        {t(faq.a)}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
-
-
+      {/* ═══════════════════════════════════════
+          NEWSLETTER
+          ═══════════════════════════════════════ */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-soft-gradient">
+        <div className="max-w-md mx-auto text-center space-y-5">
+          <span className="text-[10px] uppercase font-bold tracking-[0.3em] text-[#D69A38] block">Stay Updated</span>
+          <h2 className="font-serif text-2xl font-normal text-[#292B27]">Get Product Updates</h2>
+          <p className="text-[13px] text-[#6B6F66] leading-relaxed">New products, seasonal collections and wellness tips — delivered to your inbox.</p>
+          <form onSubmit={e => e.preventDefault()} className="flex gap-2">
+            <input type="email" required placeholder={t('Your email address')}
+              className="flex-1 input-premium px-4 py-3 rounded-2xl text-sm text-[#292B27] placeholder-[#9A7458]/60 focus:outline-none" />
+            <button type="submit" className="flex-shrink-0 px-5 py-3 rounded-2xl text-[12px] font-bold btn-primary">{t('Subscribe')}</button>
+          </form>
+          <p className="text-[10px] text-[#9A7458]">No spam. Unsubscribe any time.</p>
+        </div>
+      </section>
     </div>
   );
 }

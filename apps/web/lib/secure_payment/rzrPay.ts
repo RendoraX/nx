@@ -6,6 +6,7 @@ export interface OpenRazorpayOptions {
   orderId: string;
   razorpayOrderId: string;
   amount: number;
+  keyId?: string;
   currency?: string;
   prefill?: {
     name?: string;
@@ -34,6 +35,7 @@ const openRazorpay = async ({
   orderId,
   razorpayOrderId,
   amount,
+  keyId,
   currency = "INR",
   prefill,
   onSuccess,
@@ -46,8 +48,15 @@ const openRazorpay = async ({
     return;
   }
 
+  // Public key id only (never the secret). Provided by the API, or by NEXT_PUBLIC_RAZORPAY_KEY_ID.
+  const key = keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+  if (!key) {
+    if (onFailure) onFailure(new Error("Online payment is not configured."));
+    return;
+  }
+
   const options = {
-    key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_TK2vyHVBYCcW9v",
+    key,
     amount: amount,
     currency: currency,
     name: "Luxury Vault",
@@ -62,10 +71,10 @@ const openRazorpay = async ({
 
     handler: async (response: VerifyPaymentPayload) => {
       try {
-        const verifyRes = await paymentService.verifyPayment({...response , amount  : String(amount)});
+        const verifyRes = await paymentService.verifyPayment(response);
         if (onSuccess) onSuccess(verifyRes);
       } catch (err: any) {
-        await paymentService.failPayment(orderId, { reason: "verification_failed", err });
+        // Do not cancel here: the payment may still be captured and confirmed by the webhook.
         if (onFailure) onFailure(err);
       }
     },

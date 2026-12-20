@@ -26,7 +26,7 @@ export const usePayment = () => {
 
       try {
         // Step 1: Request backend to initialize Razorpay Order
-        const rzpOrder = await paymentService.createPaymentOrder({ orderId, amount });
+        const rzpOrder = await paymentService.createPaymentOrder({ orderId } as any);
 
         // Extract valid Razorpay Order ID (starts with order_...)
         const razorpayOrderId = 
@@ -38,14 +38,16 @@ export const usePayment = () => {
           throw new Error("Invalid Razorpay Order ID returned from server.");
         }
 
-        // Amount must be in paise for Razorpay frontend SDK
-        const amountInPaise = Math.round(Number(amount) * 100);
+        // The server decides the amount (in paise) from the order in the database.
+        const amountInPaise = Number((rzpOrder as any)?.payment?.amount ?? Math.round(Number(amount) * 100));
+        const keyId = (rzpOrder as any)?.payment?.keyId as string | undefined;
 
         // Step 2: Pass options to openRazorpay helper
         await openRazorpay({
           orderId, // Internal DB Order ID (cms...)
           razorpayOrderId, // Valid Razorpay Order ID (order_...)
           amount: amountInPaise,
+          keyId,
           currency,
           prefill,
           onSuccess: (res) => {

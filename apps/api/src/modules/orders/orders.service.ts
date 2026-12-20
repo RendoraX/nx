@@ -1,118 +1,137 @@
 import { prisma } from "../../../../../packages/database/src/client";
-import { clearCart, findCartByUser } from "../carts/carts.repository";
-import { findInventory, releaseStock, reserveStock } from "../inventory/inventory.repository";
-import { findAddressByIdAndUser } from "../users/users.repository";
-import { createOrder, cancelOrder, findById, findByUser, updateStatus } from "./orders.repository";
-import { createOrderSchema, updateOrderStatusSchema } from "./orders.schema";
-import type { CreateOrderDTO, UpdateOrderStatusDTO } from "./orders.types";
+import { notifyOrderPlaced } from "./orders.events";
+import { findById, findByUser } from "./orders.repository";
+import { createOrderSchema } from "./orders.schema";
+import type { CreateOrderDTO } from "./orders.types";
+import { priceOrder } from "../pricing/pricing";
+import { toRupeeString } from "../../lib/money";
+import { HttpError } from "../../middleware/error.middleware";
+import { reserveStock, transitionOrder, canTransition } from "./order-lifecycle";
+import { createAuditLog } from "../../lib/audit";
+import { evaluateCoupon } from "../coupons/coupon-engine";
+import { cartLines, loadCouponForCheckout } from "../coupons/coupons.service";
 
-const ORDER_STATUS_FLOW = [
-  "PENDING",
-  "CONFIRMED",
-  "PACKED",
-  "READY_FOR_PICKUP",
-  "SHIPPED",
-  "OUT_FOR_DELIVERY",
-  "DELIVERED",
-  "CANCELLED",
-] as const;
-
-const SHIPPING_THRESHOLD = 500;
-const STANDARD_SHIPPING_FEE = 40;
-
+// Kept for existing unit tests / callers.
 export function canTransitionStatus(fromStatus: string, toStatus: string) {
-  if (fromStatus === "DELIVERED" && toStatus !== "DELIVERED") {
-    return false;
-  }
-
-  if (fromStatus === "CANCELLED") {
-    return false;
-  }
-
-  const fromIndex = ORDER_STATUS_FLOW.indexOf(fromStatus as (typeof ORDER_STATUS_FLOW)[number]);
-  const toIndex = ORDER_STATUS_FLOW.indexOf(toStatus as (typeof ORDER_STATUS_FLOW)[number]);
-
-  if (fromIndex === -1 || toIndex === -1) {
-    return false;
-  }
-
-  return toIndex === fromIndex + 1 || (fromStatus === "PENDING" && toStatus === "CANCELLED");
+  return canTransition(fromStatus, toStatus);
 }
 
-export async function createOrderForUser(userId: string, payload: CreateOrderDTO) {
-  // 1. Validate Payload
+/**
+ * Creates an order from the user's server-side cart.
+ *  - Prices come from the database (never the client) through the pricing engine.
+ *  - The cart row is locked (SELECT ... FOR UPDATE) so a double-submitted checkout cannot create
+ *    two orders; the second request sees an empty cart.
+ *  - Stock is reserved with conditional updates inside the same transaction (no overselling).
+ */
+export async function createOrderForUser(userId: string, payload: CreateOrderDTO & { paymentMethod?: string }) {
   const data = createOrderSchema.parse(payload);
+  const paymentMethod = String((payload as any)?.paymentMethod ?? "RAZORPAY").toUpperCase() === "COD" ? "COD" : "RAZORPAY";
 
-  // 2. Fetch User Cart
-  const cart = await findCartByUser(userId);
-  if (!cart || !cart.items || cart.items.length === 0) {
-    throw new Error("Cannot process checkout: Cart is empty or does not exist.");
-  }
-
-  // 3. Verify Address Ownership
-  const address = await findAddressByIdAndUser(data.addressId, userId);
-  if (!address) {
-    throw new Error("Invalid address: Selected address does not exist or belong to user.");
-  }
-
-  // 4. Calculate Financial Totals & Structure Order Items
-  let subtotal = 0;
-  const orderItemsData = cart.items.map((cartItem) => {
-    const itemPrice = Number(cartItem.variant?.price ?? 0);
-    const itemQuantity = cartItem.quantity;
-
-    subtotal += itemPrice * itemQuantity;
-
-    return {
-      productId: cartItem.variant?.product?.id || "",
-      variantId: cartItem.variantId,
-      quantity: itemQuantity,
-      price: itemPrice,
-    };
-  });
-
-  const shippingAmount = subtotal >= SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE;
-  const totalAmount = subtotal + shippingAmount;
-
-  // 5. Execute Atomic Transaction
-  return await prisma.$transaction(async (tx) => {
-    // Reserve Stock
-    for (const item of cart.items) {
-      const inventoryId = item.variant?.inventory?.id;
-      if (!inventoryId) {
-        throw new Error(`Inventory reference missing for item: ${item.id}`);
-      }
-
-      const inventory = await findInventory( inventoryId);
-      if (!inventory || inventory.stock < item.quantity) {
-        throw new Error(
-          `Insufficient stock available for product "${item.variant?.product?.name  || 'item'}".`
-        );
-      }
-
-      await reserveStock( inventoryId, item.quantity);
+  if (paymentMethod === "RAZORPAY") {
+    const { onlinePaymentsConfigured } = await import("../../config/runtime");
+    if (!onlinePaymentsConfigured()) {
+      throw new HttpError(503, "Online payment is not available right now. Please choose Cash on delivery.", "PAYMENTS_NOT_CONFIGURED");
     }
+  }
 
-    // Create Order with properly formatted items array
-    console.log("================Provider+++++++++++++++++++" , payload.paymentMethod)
-    const createdOrder = await createOrder(
-      {
-        userId,
-        addressId: data.addressId,
-        subtotal,
-        shippingAmount,
-        totalAmount,
-        items: orderItemsData,
-        paymentMethod : payload.paymentMethod as string
-      },
-      tx
-    );
+  const order = await prisma.$transaction(
+    async (tx: any) => {
+      const locked: Array<{ id: string }> = await tx.$queryRaw`SELECT id FROM "Cart" WHERE "userId" = ${userId} FOR UPDATE`;
+      if (!locked.length) throw new HttpError(400, "Your cart is empty.", "CART_EMPTY");
 
-    // Clear Cart Items
-    await clearCart(cart.id);
+      const cart = await tx.cart.findUnique({
+        where: { id: locked[0].id },
+        include: { items: { include: { variant: { include: { product: true } } } } },
+      });
+      if (!cart?.items.length) throw new HttpError(400, "Your cart is empty.", "CART_EMPTY");
 
-    return createdOrder;
-  });
+      const address = await tx.address.findFirst({ where: { id: data.addressId, userId, isDeleted: false } });
+      if (!address) throw new HttpError(400, "Please choose a valid delivery address.", "INVALID_ADDRESS");
+
+      for (const item of cart.items) {
+        if (!item.variant?.product?.isActive) {
+          throw new HttpError(409, `"${item.variant?.product?.name ?? "An item"}" is no longer available.`, "PRODUCT_UNAVAILABLE");
+        }
+      }
+
+      // Coupon: re-validated here, under a row lock, against database prices. Whatever the
+      // browser showed as a discount is ignored.
+      let coupon: any = null;
+      let discount = 0;
+      if (data.couponCode) {
+        coupon = await loadCouponForCheckout(tx, data.couponCode, true);
+        const used = coupon ? await tx.couponRedemption.count({ where: { couponId: coupon.id, userId } }) : 0;
+        discount = evaluateCoupon(coupon, cartLines(cart.items), used).discount;
+        const claimed = await tx.coupon.updateMany({
+          where: {
+            id: coupon.id,
+            OR: [{ usageLimit: null }, { usageLimit: { gt: coupon.usedCount } }],
+          },
+          data: { usedCount: { increment: 1 } },
+        });
+        if (claimed.count !== 1) throw new HttpError(400, "This coupon has reached its usage limit.", "COUPON_EXHAUSTED");
+      }
+
+      const pricing = priceOrder(
+        cart.items.map((item: any) => ({
+          variantId: item.variantId,
+          productId: item.variant.product.id,
+          quantity: item.quantity,
+          unitPrice: item.variant.price,
+        })),
+        discount,
+      );
+
+      for (const item of cart.items) {
+        await reserveStock(tx, item.variantId, item.quantity, item.variant.product.name);
+      }
+
+      const created = await tx.order.create({
+        data: {
+          userId,
+          addressId: address.id,
+          subtotal: toRupeeString(pricing.subtotal),
+          shippingAmount: toRupeeString(pricing.shipping),
+          totalAmount: toRupeeString(pricing.total),
+          discountAmount: toRupeeString(pricing.discount),
+          couponCode: coupon?.code ?? null,
+          status: "PENDING",
+          type: "PRODUCT",
+          items: {
+            create: pricing.lines.map((line) => ({
+              productId: line.productId,
+              variantId: line.variantId,
+              quantity: line.quantity,
+              // Price charged at purchase time is preserved on the order line.
+              price: toRupeeString(line.unitPricePaise),
+            })),
+          },
+          payment: {
+            create: { status: "PENDING", amount: toRupeeString(pricing.total), provider: paymentMethod },
+          },
+          statusHistory: { create: { status: "PENDING", changedBy: userId, note: "Order placed; stock reserved." } },
+        },
+        include: { items: true, payment: true, Address: true },
+      });
+
+      if (coupon) {
+        await tx.couponRedemption.create({
+          data: { couponId: coupon.id, userId, orderId: created.id, discountAmount: toRupeeString(pricing.discount) },
+        });
+      }
+
+      await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+      return created;
+    },
+    { timeout: 15_000 },
+  );
+
+  await createAuditLog(userId, "order_created", "Order", order.id, { total: order.totalAmount.toString(), paymentMethod }).catch(
+    () => undefined,
+  );
+  // Online orders are confirmed (and emailed) when the payment succeeds.
+  if (paymentMethod === "COD") notifyOrderPlaced(order.id);
+  return order;
 }
 
 export async function getOrdersForUser(userId: string) {
@@ -122,42 +141,20 @@ export async function getOrdersForUser(userId: string) {
 export async function getOrderById(userId: string, id: string) {
   const order = await findById(id);
   if (!order || order.userId !== userId) {
-    throw new Error("Order not found");
+    throw new HttpError(404, "Order not found.", "ORDER_NOT_FOUND");
   }
   return order;
 }
 
-export async function updateOrderStatus(userId: string, id: string, payload: UpdateOrderStatusDTO) {
-  const data = updateOrderStatusSchema.parse(payload);
-  const order = await findById(id);
-
-  if (!order || order.userId !== userId) {
-    throw new Error("Order not found");
-  }
-
-  if (!canTransitionStatus(order.status, data.status)) {
-    throw new Error("Invalid order status transition");
-  }
-
-  return updateStatus(id, data.status);
-}
-
+/** Customers may cancel only while the order is still PENDING (before confirmation). */
 export async function cancelUserOrder(userId: string, id: string) {
-  const order = await findById(id);
-  if (!order || order.userId !== userId) {
-    throw new Error("Order not found");
-  }
-
-  if (order.status !== "PENDING") {
-    throw new Error("Only pending orders can be cancelled.");
-  }
-
-  await Promise.all(order.items.map(async (item) => {
-    const inventoryId = item.variant.inventory?.id;
-    if (!inventoryId) {
-      throw new Error(`Inventory reference missing for order item "${item.id}".`);
-    }
-    await releaseStock(inventoryId, item.quantity);
-  }));
-  return cancelOrder(id);
+  await getOrderById(userId, id);
+  await transitionOrder({
+    orderId: id,
+    to: "CANCELLED",
+    actorId: userId,
+    allowedFrom: ["PENDING"],
+    note: "Cancelled by customer",
+  });
+  return findById(id);
 }

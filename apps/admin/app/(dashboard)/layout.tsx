@@ -1,308 +1,198 @@
 'use client';
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { 
-  LayoutDashboard, FolderTree, ShoppingBag, Box, 
-  ShoppingCart, Ticket, Truck, Users, BarChart3, Settings,
-  ChevronDown, ChevronRight, Menu, X, 
-  TrendingUp, DollarSign, Clock, AlertTriangle, Award,
-  KeyIcon
+import {
+  LayoutDashboard, FolderTree, ShoppingBag, Box, ShoppingCart, Ticket, Truck, Users, BarChart3, Settings,
+  Menu, X, KeyIcon, LogOut, Loader2, AlertTriangle, Clock, Award,
 } from 'lucide-react';
+import { adminApi } from '@/services/admin.api';
+import { APP_URLS } from '@/lib/format';
 import '../globals.css';
 
-const getActiveTabFromPath = (pathname: string) => {
-  if (pathname.startsWith('/categories')) return 'Categories';
-  if (pathname.startsWith('/products')) return 'Products';
-  if (pathname.startsWith('/inventory')) return 'Inventory';
-  if (pathname.startsWith('/orders')) return 'Orders';
-  if (pathname.startsWith('/coupons')) return 'Coupons';
-  if (pathname.startsWith('/delivery')) return 'Delivery';
-  if (pathname.startsWith('/users')) return 'Users';
-  if (pathname.startsWith('/analytics')) return 'Analytics Overview';
-  if (pathname.startsWith('/settings')) return 'Settings';
-  // Match the exact title case string you set in the sidebar array evaluation
-  if (pathname.startsWith('/custom-kit')) return 'Custom Kit'; 
-  return 'Dashboard Overview';
-};
+type NavItem = { name: string; path: string; icon: React.ComponentType<{ className?: string }> };
+type NavGroup = { group: string; items: NavItem[] };
+
+const NAV: NavGroup[] = [
+  {
+    group: 'Dashboard',
+    items: [
+      { name: 'Overview', path: '/dashboard', icon: LayoutDashboard },
+      { name: 'Analytics', path: '/analytics', icon: BarChart3 },
+    ],
+  },
+  {
+    group: 'Catalog',
+    items: [
+      { name: 'Categories', path: '/categories', icon: FolderTree },
+      { name: 'Products', path: '/products', icon: ShoppingBag },
+      { name: 'Inventory', path: '/inventory', icon: Box },
+      { name: 'Custom Kit', path: '/custom-kit', icon: KeyIcon },
+    ],
+  },
+  {
+    group: 'Sales',
+    items: [
+      { name: 'Orders', path: '/orders', icon: ShoppingCart },
+      { name: 'Discounts & Coupons', path: '/coupons', icon: Ticket },
+    ],
+  },
+  { group: 'Operations', items: [{ name: 'Delivery Partners', path: '/delivery', icon: Truck }] },
+  { group: 'Customers', items: [{ name: 'Customers', path: '/users', icon: Users }] },
+];
+
+// Quick links into sections of the overview page.
+const QUICK = [
+  { name: 'Pending orders', href: '/orders?status=PENDING', icon: Clock },
+  { name: 'Awaiting a partner', href: '/orders?assignment=awaiting', icon: Truck },
+  { name: 'Low stock', href: '/dashboard#low-stock', icon: AlertTriangle },
+  { name: 'Best sellers', href: '/dashboard#best-sellers', icon: Award },
+];
+
+function titleFor(pathname: string) {
+  if (pathname === '/settings') return 'Settings';
+  for (const g of NAV) for (const i of g.items) if (pathname === i.path || pathname.startsWith(i.path + '/')) return i.name;
+  return 'Overview';
+}
 
 export default function MainAppLayout({ children }: { children?: React.ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const [activeTab, setActiveTab] = useState('Dashboard Overview');
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  
-  const [openGroups, setOpenGroups] = useState({
-    Dashboard: true, Catalog: true, Sales: true, Operations: true, Customers: true, Reports: true
-  });
+  const pathname = usePathname() ?? '/dashboard';
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [me, setMe] = useState<{ name: string; email: string; role: string } | null>(null);
+  const [state, setState] = useState<'checking' | 'ok' | 'forbidden'>('checking');
 
+  // Server-side session check: only ADMIN / SUPER_ADMIN may use this app. (The API enforces the
+  // same on every admin endpoint; this just routes people to the right place.)
   useEffect(() => {
-    if (pathname) {
-      setActiveTab(getActiveTabFromPath(pathname));
-    }
-  }, [pathname]);
+    adminApi
+      .me()
+      .then((user) => {
+        if (user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') {
+          setMe(user);
+          setState('ok');
+        } else {
+          setMe(user);
+          setState('forbidden');
+        }
+      })
+      .catch(() => router.replace('/login'));
+  }, [router]);
 
-  const toggleGroup = (groupName: keyof typeof openGroups) => {
-    setOpenGroups(prev => ({ ...prev, [groupName]: !prev[groupName] }));
-  };
+  useEffect(() => setMenuOpen(false), [pathname]);
 
-  const handleNavigation = (route: string) => {
-    router.push(route);
-    setIsMobileMenuOpen(false);
-  };
+  async function signOut() {
+    await adminApi.logout().catch(() => undefined);
+    router.replace('/login');
+  }
+
+  if (state === 'checking') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50 text-xs text-gray-500">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin text-emerald-600" /> Checking your session…
+      </div>
+    );
+  }
+
+  if (state === 'forbidden') {
+    const target = me?.role === 'DELIVERY' ? { url: APP_URLS.delivery, label: 'Open the delivery app' } : { url: APP_URLS.web, label: 'Go to the shop' };
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
+        <div className="max-w-sm rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-sm">
+          <h1 className="text-base font-bold text-gray-900">This area is for store administrators</h1>
+          <p className="mt-2 text-xs text-gray-500">You are signed in as {me?.email}, which does not have admin access.</p>
+          <div className="mt-5 flex flex-col gap-2">
+            <a href={target.url} className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700">{target.label}</a>
+            <button onClick={signOut} className="rounded-lg border border-gray-200 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">Sign in with another account</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const active = (path: string) => pathname === path || pathname.startsWith(path + '/');
+  const initials = (me?.name ?? 'A').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 
   return (
-    <div className="flex flex-col lg:flex-row min-h-screen bg-gray-50 text-gray-800 font-sans relative overflow-x-hidden">
-      
-      {/* MOBILE HEADER BAR */}
-      <header className="lg:hidden w-full bg-white border-b border-gray-200 h-16 px-4 flex items-center justify-between sticky top-0 z-50 shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-5 h-5 bg-emerald-600 rounded-md rotate-45" />
-          <span className="font-bold text-lg tracking-tight text-gray-900">NexaStore</span>
-        </div>
-        <button 
-          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg"
-        >
-          {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+    <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-gray-50 font-sans text-gray-800 lg:flex-row">
+      <header className="sticky top-0 z-50 flex h-14 w-full shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4 lg:hidden">
+        <span className="text-sm font-bold tracking-tight text-gray-900">Shri Vishwanath <span className="font-medium text-emerald-700">Admin</span></span>
+        <button onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu" className="rounded-lg p-2 text-gray-600 hover:bg-gray-100">
+          {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </header>
 
-      {/* SIDEBAR NAVIGATION SHEET */}
-      <aside className={`
-        fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-gray-200 flex flex-col justify-between shadow-sm transform transition-transform duration-200 ease-in-out
-        lg:translate-x-0 lg:static lg:h-screen lg:z-auto shrink-0
-        ${isMobileMenuOpen ? 'translate-x-0 top-16 lg:top-0' : '-translate-x-full'}
-      `}>
-        <div className="overflow-y-auto flex-1 p-4 space-y-4">
-          {/* Logo Brand Brand Area (Desktop Only) */}
-          <div className="hidden lg:flex items-center gap-2 mb-4 px-2 py-1">
-            <div className="w-6 h-6 bg-emerald-600 rounded-md rotate-45" />
-            <span className="font-bold text-xl tracking-tight text-gray-900">NexaStore</span>
-          </div>
-          
-          <nav className="space-y-3">
-            {/* Group: Dashboard & Widgets */}
-            <div>
-              <button onClick={() => toggleGroup('Dashboard')} className="w-full flex items-center justify-between text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 mb-1.5 hover:text-gray-600 cursor-pointer">
-                <span>Dashboard</span>
-                {openGroups.Dashboard ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-              </button>
-              {openGroups.Dashboard && (
-                <div className="space-y-0.5 pl-2 border-l border-gray-100 ml-2">
-                  <button
-                    onClick={() => handleNavigation('/dashboard')}
-                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm transition-all cursor-pointer ${
-                      activeTab === "Dashboard Overview" ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-gray-600 hover:bg-gray-50'
-                    }`}
-                  >
-                    <LayoutDashboard className="w-3.5 h-3.5" />
-                    Overview
-                  </button>
-                  {[
-                    { name: "Today's Revenue", icon: DollarSign },
-                    { name: "Today's Orders", icon: ShoppingBag },
-                    { name: "Pending Orders", icon: Clock },
-                    { name: "Pending Deliveries", icon: Truck },
-                    { name: "Low Stock", icon: AlertTriangle },
-                    { name: "Recent Orders", icon: ShoppingCart },
-                    { name: "Top Selling Products", icon: Award },
-                  ].map(sub => (
-                    <button
-                      key={sub.name}
-                      onClick={() => handleNavigation('/dashboard')}
-                      className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-xs transition-all text-gray-500 hover:bg-gray-50 cursor-pointer"
-                    >
-                      <sub.icon className="w-3 h-3" />
-                      {sub.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Group: Catalog */}
-            <div>
-              <button onClick={() => toggleGroup('Catalog')} className="w-full flex items-center justify-between text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 mb-1.5 hover:text-gray-600 cursor-pointer">
-                <span>Catalog</span>
-                {openGroups.Catalog ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-              </button>
-              {openGroups.Catalog && (
-                <div className="space-y-0.5 pl-2 border-l border-gray-100 ml-2">
-                  {[
-                    { name: 'Categories', path: '/categories', icon: FolderTree },
-                    { name: 'Products', path: '/products', icon: ShoppingBag },
-                    { name: 'Inventory', path: '/inventory', icon: Box },
-                    { name: 'Custom Kit', path: '/custom-kit', icon: KeyIcon }
-                  ].map(sub => (
-                    <button
-                      key={sub.name}
-                      onClick={() => handleNavigation(sub.path)}
-                      className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm transition-all cursor-pointer ${
-                        activeTab === sub.name ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-gray-600 hover:bg-gray-50'
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 transform flex-col justify-between border-r border-gray-200 bg-white shadow-sm transition-transform duration-200 lg:static lg:z-auto lg:h-screen lg:translate-x-0 ${
+          menuOpen ? 'top-14 translate-x-0 lg:top-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex-1 space-y-5 overflow-y-auto p-4">
+          <Link href="/dashboard" className="hidden px-2 py-1 lg:block">
+            <span className="block text-base font-bold tracking-tight text-gray-900">Shri Vishwanath</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Store admin</span>
+          </Link>
+          <nav className="space-y-4" aria-label="Admin">
+            {NAV.map((g) => (
+              <div key={g.group}>
+                <p className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-gray-400">{g.group}</p>
+                <div className="space-y-0.5">
+                  {g.items.map((i) => (
+                    <Link
+                      key={i.path}
+                      href={i.path}
+                      aria-current={active(i.path) ? 'page' : undefined}
+                      className={`flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm transition ${
+                        active(i.path) ? 'bg-emerald-50 font-semibold text-emerald-700' : 'text-gray-600 hover:bg-gray-50'
                       }`}
                     >
-                      <sub.icon className="w-3.5 h-3.5" />
-                      {sub.name}
-                    </button>
+                      <i.icon className="h-4 w-4" />
+                      {i.name}
+                    </Link>
                   ))}
                 </div>
-              )}
-            </div>
-
-            {/* Group: Sales */}
+              </div>
+            ))}
             <div>
-              <button onClick={() => toggleGroup('Sales')} className="w-full flex items-center justify-between text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 mb-1.5 hover:text-gray-600 cursor-pointer">
-                <span>Sales</span>
-                {openGroups.Sales ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-              </button>
-              {openGroups.Sales && (
-                <div className="space-y-0.5 pl-2 border-l border-gray-100 ml-2">
-                  {[
-                    { name: 'Orders', path: '/orders', icon: ShoppingCart },
-                    { name: 'Coupons', path: '/coupons', icon: Ticket },
-                  ].map(sub => (
-                    <button
-                      key={sub.name}
-                      onClick={() => handleNavigation(sub.path)}
-                      className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm transition-all cursor-pointer ${
-                        activeTab === sub.name ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-gray-600 hover:bg-gray-50'
-                      }`}
-                    >
-                      <sub.icon className="w-3.5 h-3.5" />
-                      {sub.name}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <p className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-gray-400">Quick links</p>
+              <div className="space-y-0.5">
+                {QUICK.map((q) => (
+                  <Link key={q.name} href={q.href} className="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-xs text-gray-500 hover:bg-gray-50">
+                    <q.icon className="h-3.5 w-3.5" />
+                    {q.name}
+                  </Link>
+                ))}
+              </div>
             </div>
-
-            {/* Group: Operations */}
-            <div>
-              <button onClick={() => toggleGroup('Operations')} className="w-full flex items-center justify-between text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 mb-1.5 hover:text-gray-600 cursor-pointer">
-                <span>Operations</span>
-                {openGroups.Operations ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-              </button>
-              {openGroups.Operations && (
-                <div className="space-y-0.5 pl-2 border-l border-gray-100 ml-2">
-                  <button
-                    onClick={() => handleNavigation('/delivery')}
-                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm transition-all cursor-pointer ${
-                      activeTab === "Delivery" ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-gray-600 hover:bg-gray-50'
-                    }`}
-                  >
-                    <Truck className="w-3.5 h-3.5" />
-                    Delivery
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Group: Customers */}
-            <div>
-              <button onClick={() => toggleGroup('Customers')} className="w-full flex items-center justify-between text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 mb-1.5 hover:text-gray-600 cursor-pointer">
-                <span>Customers</span>
-                {openGroups.Customers ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-              </button>
-              {openGroups.Customers && (
-                <div className="space-y-0.5 pl-2 border-l border-gray-100 ml-2">
-                  <button
-                    onClick={() => handleNavigation('/users')}
-                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm transition-all cursor-pointer ${
-                      activeTab === "Users" ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-gray-600 hover:bg-gray-50'
-                    }`}
-                  >
-                    <Users className="w-3.5 h-3.5" />
-                    Users
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Group: Reports & Analytics */}
-            <div>
-              <button onClick={() => toggleGroup('Reports')} className="w-full flex items-center justify-between text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 mb-1.5 hover:text-gray-600 cursor-pointer">
-                <span>Reports</span>
-                {openGroups.Reports ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-              </button>
-              {openGroups.Reports && (
-                <div className="space-y-0.5 pl-2 border-l border-gray-100 ml-2">
-                  <button
-                    onClick={() => handleNavigation('/analytics')}
-                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm transition-all cursor-pointer ${
-                      activeTab === "Analytics Overview" ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-gray-600 hover:bg-gray-50'
-                    }`}
-                  >
-                    <BarChart3 className="w-3.5 h-3.5" />
-                    Analytics Overview
-                  </button>
-                  {[
-                    { name: 'Revenue Metrics', icon: TrendingUp },
-                    { name: 'Sales Pipeline', icon: DollarSign },
-                    { name: 'Order Logs', icon: ShoppingCart },
-                    { name: 'Top Products Performance', icon: Award },
-                    { name: 'User Growth Curves', icon: Users },
-                  ].map(sub => (
-                    <button
-                      key={sub.name}
-                      onClick={() => handleNavigation('/analytics')}
-                      className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-xs transition-all text-gray-500 hover:bg-gray-50 cursor-pointer"
-                    >
-                      <sub.icon className="w-3 h-3" />
-                      {sub.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Settings Link */}
-            <div className="pt-2 border-t border-gray-100">
-              <button
-                onClick={() => handleNavigation('/settings')}
-                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer ${
-                  activeTab === "Settings" ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-gray-600 hover:bg-gray-100'
-                }`}
-              >
-                <Settings className="w-4 h-4" />
-                Settings
-              </button>
-            </div>
+            <Link
+              href="/settings"
+              className={`flex items-center gap-2.5 rounded-md border-t border-gray-100 px-3 pt-3 text-sm ${active('/settings') ? 'font-semibold text-emerald-700' : 'text-gray-600'}`}
+            >
+              <Settings className="h-4 w-4" /> Settings
+            </Link>
           </nav>
         </div>
 
-        {/* User Account Bar Footer */}
-        <div className="p-4 border-t border-gray-100 flex items-center gap-3 bg-gray-50/50 shrink-0">
-          <div className="w-9 h-9 rounded-full bg-emerald-600 flex items-center justify-center font-bold text-xs text-white">JD</div>
-          <div className="truncate">
-            <p className="text-xs font-semibold text-gray-900 truncate">James Davis</p>
-            <p className="text-[10px] text-gray-400">Store Admin</p>
+        <div className="flex shrink-0 items-center gap-3 border-t border-gray-100 bg-gray-50/50 p-4">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">{initials}</div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-semibold text-gray-900">{me?.name}</p>
+            <p className="truncate text-[10px] text-gray-500">{me?.email}</p>
           </div>
+          <button onClick={signOut} title="Sign out" aria-label="Sign out" className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-rose-600">
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
       </aside>
 
-      {/* MOBILE DIM OVERLAY */}
-      {isMobileMenuOpen && (
-        <div 
-          className="fixed inset-0 bg-black/20 z-30 lg:hidden top-16" 
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
-      )}
+      {menuOpen && <div className="fixed inset-0 top-14 z-30 bg-black/20 lg:hidden" onClick={() => setMenuOpen(false)} />}
 
-      {/* DYNAMIC CANVAS VIEWS */}
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 overflow-y-auto lg:h-screen">
-        <div className="max-w-[1400px] mx-auto w-full">
-          {/* Responsive Header Node */}
-          <header className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6 pb-4 border-b border-gray-200">
-            <div>
-              <div className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider mb-0.5">Control Terminal</div>
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{activeTab}</h1>
-            </div>
-            <div className="text-xs font-mono text-gray-400 bg-white border border-gray-200 px-3 py-1.5 rounded shadow-xs self-start sm:self-auto">
-              Route: /{activeTab.toLowerCase().replace(/\s+/g, '-')}
-            </div>
+      <main className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:h-screen lg:p-8">
+        <div className="mx-auto w-full max-w-[1400px]">
+          <header className="mb-5">
+            <div className="mb-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-600">Admin</div>
+            <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">{titleFor(pathname)}</h1>
           </header>
-
-          {/* Core page layouts injected directly right here */}
           {children}
         </div>
       </main>

@@ -38,7 +38,7 @@ export const AuthService = {
       return response.data;
     } catch (error: any) {
       console.error('AuthService login error:', error);
-      throw error?.response?.data || new Error('Authentication parameters rejected.');
+      throw error?.response?.data || new Error('Authentication parameters rejected.') as any;
     }
   },
 
@@ -76,8 +76,17 @@ export const AuthService = {
       const response = await api.post('/api/auth/forgot-pass', { email });
       return response.data;
     } catch (error: any) {
-      // Return a generic success indicator even if email does not exist to block exploitation
-      return { success: true, message: 'If this account is registered, a link will arrive shortly.' };
+      // The API already answers the same way whether or not the email exists, so an error here is a
+      // real failure (rate limit, server or network problem) and must be shown, not hidden.
+      const data = error?.response?.data;
+      const status = error?.response?.status;
+      const message =
+        status === 429
+          ? data?.message || 'Too many requests. Please wait a few minutes and try again.'
+          : !error?.response
+            ? 'Cannot reach the server. Check your connection and try again.'
+            : data?.message || data?.error || 'Could not send the reset link. Please try again.';
+      throw new Error(message);
     }
   },
 
@@ -97,9 +106,9 @@ export const AuthService = {
   /**
    * Confirms email ownership tokens during user boarding lifecycle steps.
    */
-  async verifyEmail(token: string): Promise<GenericApiResponse> {
+  async verifyEmail(token: string, email?: string): Promise<GenericApiResponse> {
     try {
-      const response = await api.post('/api/auth/verify-email', { token });
+      const response = await api.post('/api/auth/verify-email', { token, email });
       return response.data;
     } catch (error: any) {
       console.error('AuthService verifyEmail error:', error);
@@ -112,17 +121,18 @@ export const AuthService = {
    */
   async me(): Promise<AuthResponse> {
     try {
-      const response = await api.get('/api/auth/me');
-      console.log(" Backend URL :::: " , BACKEND_URL);
+      // /session answers 200 with user=null for visitors (no console noise) and silently renews
+      // an expired access token from the refresh cookie, so returning customers stay signed in.
+      const response = await api.get('/api/auth/session');
       return response.data;
     } catch (error: any) {
       throw error?.response?.data || new Error('Active authorization trace unverified.');
     }
   },
   
-  async updatePassword(payload : {password : string}){
+  async updatePassword(payload : {currentPassword : string, password : string}){
     try {
-      const response = await api.put("/api/auth/account/cred/update" , {password : payload.password as string})
+      const response = await api.put("/api/auth/account/cred/update" , {currentPassword : payload.currentPassword, password : payload.password})
 
       return response
     } catch (error : any) {
